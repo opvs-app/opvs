@@ -6,6 +6,8 @@
 
 ### One native Rust media suite instead of a player, Hi-Fi audio station, browser, and watch-party app
 
+_OPVS — Connecting People. Just like the good old days, except instead of Snake on a 3310, it's 4K movies, lossless FLAC, and synced watch parties with friends._
+
 [![Release](https://img.shields.io/badge/Release-v1.0.0-2563EB?style=for-the-badge&logo=github)](https://github.com/opvs-app/opvs/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/opvs-app/opvs/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Native-18181B?style=for-the-badge&logo=rust&logoColor=white)](#under-the-hood)
@@ -17,6 +19,11 @@
 [**Русский**](README.md) &nbsp;·&nbsp; **English** &nbsp;·&nbsp; [**User Guide**](docs/GUIDE.en.md) &nbsp;·&nbsp; [**Download v1.0.0**](https://github.com/opvs-app/opvs/releases/latest) &nbsp;·&nbsp; [**Report Bug / Feature Idea**](https://github.com/opvs-app/opvs/issues)
 
 </div>
+
+---
+
+> 🎄 **Happy Holidays & Happy New Year 2027, everyone!**  
+> Big love to everyone stopping by over the holidays. Dropping the first public release of **OPVS v1.0.0** right under the tree. Here's to a year where everything builds cleanly on the first try, movies play with zero ads and zero desync, your favorite tracks hit just right, and you've always got good company to share a screen and an evening with. Grab it and enjoy the show!
 
 ---
 
@@ -166,3 +173,5 @@ cargo build --release -p opvs-app
 
 OPVS is open-source under the **GNU General Public License v3.0** ([`LICENSE`](LICENSE)).  
 If OPVS makes your setup cleaner — **drop a star ⭐ on the repo**, it genuinely means a lot. Found a bug, have an idea, or made a slick custom theme/plugin? Hop into [Issues](https://github.com/opvs-app/opvs/issues) — you're always welcome!
+
+_OPVS — Connecting People._ 🎬🎧

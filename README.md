@@ -6,6 +6,8 @@
 
 ### Один нативный медиакомбайн вместо плеера, Hi-Fi аудиостанции, браузера и Watch-Party
 
+_OPVS — Connecting People. Как в старые добрые времена, только вместо змейки на 3310 — кино в 4K, FLAC и синхронный просмотр с друзьями._
+
 [![Release](https://img.shields.io/badge/Release-v1.0.0-2563EB?style=for-the-badge&logo=github)](https://github.com/opvs-app/opvs/releases/latest)
 [![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6?style=for-the-badge&logo=windows11&logoColor=white)](https://github.com/opvs-app/opvs/releases/latest)
 [![Rust](https://img.shields.io/badge/Rust-Native-18181B?style=for-the-badge&logo=rust&logoColor=white)](#что-под-капотом)
@@ -17,6 +19,11 @@
 **Русский** &nbsp;·&nbsp; [**English**](README.en.md) &nbsp;·&nbsp; [**Руководство**](docs/GUIDE.md) &nbsp;·&nbsp; [**Скачать v1.0.0**](https://github.com/opvs-app/opvs/releases/latest) &nbsp;·&nbsp; [**Сообщить о баге / Идея**](https://github.com/opvs-app/opvs/issues)
 
 </div>
+
+---
+
+> 🎄 **С Новым 2027 годом и праздниками, друзья!**  
+> По-братски обнимаю каждого, кто заглянул сюда под бой курантов (или уже в январе с оливье). Выкатил первый публичный релиз **OPVS v1.0.0** прямо под ёлочку. Пусть в новом году всё в жизни собирается с первого раза без ворнингов, фильмы смотрятся без рекламы и рассинхрона, любимые треки качают до мурашек, а рядом всегда будут те, с кем хочется разделить экран и вечер. Приятного просмотра и с праздниками!
 
 ---
 
@@ -166,3 +173,5 @@ cargo build --release -p opvs-app
 
 OPVS — открытый проект под лицензией **GNU General Public License v3.0** ([`LICENSE`](LICENSE)).  
 Если плеер зашёл — **поставь звёздочку ⭐ репозиторию**, это реально греет душу и помогает проекту расти. Нашёл баг, есть идея фичи или сделал крутой скин/плагин? Залетай в [Issues](https://github.com/opvs-app/opvs/issues) — будем рады!
+
+_OPVS — Connecting People._ 🎬🎧
