@@ -1,0 +1,15 @@
+[package]
+name = "mod-library"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+opvs-core = { path = "../../crates/opvs-core" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+walkdir.workspace = true
+notify.workspace = true
+lofty.workspace = true
+nucleo-matcher.workspace = true

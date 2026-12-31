@@ -1,0 +1,13 @@
+[package]
+name = "mod-audio"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+encoding_rs.workspace = true
+image.workspace = true
+lofty.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+symphonia.workspace = true

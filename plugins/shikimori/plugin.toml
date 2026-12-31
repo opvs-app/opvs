@@ -1,0 +1,158 @@
+id = "shikimori"
+name = "Shikimori Трекер"
+name_en = "Shikimori Tracker"
+version = "1.2.0"
+author = "OPVS"
+description = "Автотрекер аниме и локальный дневник серий: парсит сезон/серию, привязывает папку к тайтлу, поддерживает зеркала, пилюлю в PlayerBar и OAuth2 с автообновлением токена."
+description_en = "Anime auto-tracker and local episode diary: parses season/episode, binds folders to titles, supports mirrors, PlayerBar pill and OAuth2 auto-refresh."
+entry = "init.lua"
+permissions = ["events", "media_provider", "player_control", "http", "storage"]
+
+[[settings]]
+key = "api_base"
+type = "text"
+label = "Основной домен (зеркало)"
+label_en = "Primary Domain (Mirror)"
+description = "Выбери пресет или впиши любой рабочий домен/прокси Shikimori."
+description_en = "Pick a preset or enter any working Shikimori domain/proxy URL."
+placeholder = "https://shikimori.io"
+placeholder_en = "https://shikimori.io"
+default = "https://shikimori.io"
+on_change = "on_network_changed"
+options = [
+    { value = "https://shikimori.io", label = "shikimori.io" },
+    { value = "https://shikimori.co", label = "shikimori.co" },
+    { value = "https://shiki.one", label = "shiki.one" },
+]
+
+[[settings]]
+key = "fallback_mirrors"
+type = "text"
+label = "Резервные зеркала"
+label_en = "Fallback Mirrors"
+description = "Через запятую. Автоматически пробуются при 403 или сбое основного домена."
+description_en = "Comma-separated. Automatically tried on 403 or primary domain failure."
+placeholder = "https://shikimori.co, https://shiki.one"
+placeholder_en = "https://shikimori.co, https://shiki.one"
+default = "https://shikimori.co, https://shiki.one"
+on_change = "on_network_changed"
+
+[[settings]]
+key = "oauth_app_name"
+type = "text"
+label = "Имя OAuth-приложения (User-Agent)"
+label_en = "OAuth App Name (User-Agent)"
+description = "Должно совпадать с названием твоего приложения в OAuth Shikimori."
+description_en = "Must match your application name in Shikimori OAuth settings."
+placeholder = "OPVS"
+placeholder_en = "OPVS"
+default = "OPVS"
+
+[[settings]]
+key = "oauth_client_id"
+type = "text"
+label = "OAuth Client ID"
+label_en = "OAuth Client ID"
+description = "Создай своё приложение (Redirect URI: urn:ietf:wg:oauth:2.0:oob, право: user_rates) и вставь Client ID."
+description_en = "Create your own app (Redirect URI: urn:ietf:wg:oauth:2.0:oob, scope: user_rates) and paste Client ID."
+placeholder = "Client ID..."
+placeholder_en = "Client ID..."
+
+[[settings]]
+key = "oauth_client_secret"
+type = "secret"
+label = "OAuth Client Secret (опционально)"
+label_en = "OAuth Client Secret (optional)"
+description = "Если оставить пустым — вход пойдёт через PKCE S256 (публичный клиент)."
+description_en = "Leave empty to authenticate via PKCE S256 (public client)."
+placeholder = "Client Secret..."
+placeholder_en = "Client Secret..."
+
+[[settings]]
+key = "act_oauth_login"
+type = "action"
+label = "Войти в Shikimori (WebView)"
+label_en = "Sign in to Shikimori (WebView)"
+command = "oauth_login"
+
+[[settings]]
+key = "oauth_code"
+type = "secret"
+label = "Код авторизации (из WebView)"
+label_en = "Authorization Code (from WebView)"
+description = "Нажми «Разрешить» в WebView, скопируй выданный код и вставь сюда — токен и refresh_token сохранятся автоматически."
+description_en = "Click Authorize in WebView, copy the code and paste it here — access & refresh tokens are saved automatically."
+placeholder = "Вставь одноразовый код..."
+placeholder_en = "Paste one-time code..."
+on_change = "on_oauth_code"
+
+[[settings]]
+key = "watch_threshold"
+type = "select"
+label = "Порог автоотметки серии"
+label_en = "Auto-Track Threshold"
+description = "Доля серии, после которой плагин автоматически отмечает просмотр."
+description_en = "Episode progress percentage that triggers automatic tracking."
+default = "80"
+options = [
+    { value = "70", label = "70%" },
+    { value = "80", label = "80%" },
+    { value = "90", label = "90%" },
+]
+
+[[settings]]
+key = "auto_bind"
+type = "toggle"
+label = "Автопривязка тайтла к Shikimori"
+label_en = "Auto-Bind Title to Shikimori"
+description = "Искать совпадение (с учётом номера сезона) при первой отметке нового аниме."
+description_en = "Look up matching title (season-aware) when tracking a new anime."
+default = true
+
+[[settings]]
+key = "cf_cookie"
+type = "secret"
+label = "Cloudflare Cookie (опционально)"
+label_en = "Cloudflare Cookie (optional)"
+description = "Только если твой IP/VPN ловит JS-проверку Cloudflare (например, cf_clearance=...)."
+description_en = "Only needed if your IP/VPN hits Cloudflare JS challenge (e.g. cf_clearance=...)."
+placeholder = "cf_clearance=..."
+placeholder_en = "cf_clearance=..."
+on_change = "on_network_changed"
+
+[[settings]]
+key = "act_test"
+type = "action"
+label = "Проверить связь и зеркала"
+label_en = "Test Connection & Mirrors"
+command = "test_connection"
+
+[[settings]]
+key = "act_sync"
+type = "action"
+label = "Синхронизировать дневник"
+label_en = "Sync Diary Now"
+command = "sync_all"
+
+[[settings]]
+key = "act_oauth_apps"
+type = "action"
+label = "Создать OAuth-приложение (WebView)"
+label_en = "Create OAuth App (WebView)"
+command = "open_oauth"
+
+[[settings]]
+key = "act_logout"
+type = "action"
+label = "Выйти из аккаунта Shikimori"
+label_en = "Sign Out of Shikimori"
+command = "logout"
+danger = true
+
+[[settings]]
+key = "act_clear"
+type = "action"
+label = "Очистить локальный дневник"
+label_en = "Clear Local Diary"
+command = "clear_diary"
+danger = true

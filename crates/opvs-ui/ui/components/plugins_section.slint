@@ -1,0 +1,811 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { OpvsTextInput } from "text_input.slint";
+
+export struct PluginItem {
+    id: string,
+    name: string,
+    version: string,
+    author: string,
+    description: string,
+    status: string, // "running" | "error" | "disabled"
+    enabled: bool,
+    can-toggle: bool,
+    has-settings: bool,
+    permissions-label: string,
+    providers-label: string,
+    last-error: string,
+}
+
+export struct PluginSettingOptionItem {
+    value: string,
+    label: string,
+    active: bool,
+}
+
+export struct PluginSettingItem {
+    key: string,
+    kind: string, // "toggle" | "text" | "secret" | "select" | "path" | "action"
+    label: string,
+    description: string,
+    placeholder: string,
+    text-value: string,
+    secret-hint: string,
+    bool-value: bool,
+    is-set: bool,
+    danger: bool,
+    options: [PluginSettingOptionItem],
+}
+
+export struct PluginPillMenuRow {
+    index: int,
+    label: string,
+    checked: bool,
+    enabled: bool,
+    separator: bool,
+}
+
+export global PluginsState {
+    in-out property <[PluginItem]> plugins: [];
+    in-out property <int> running-count: 0;
+    in-out property <string> expanded-plugin-id: "";
+    in-out property <[PluginSettingItem]> active-settings: [];
+    in-out property <int> settings-sync-seq: 0;
+
+    in-out property <bool> pill-visible: false;
+    in-out property <string> pill-label: "";
+    in-out property <string> pill-icon: "check";
+    in-out property <bool> pill-active: false;
+    in-out property <bool> pill-menu-open: false;
+    in-out property <[PluginPillMenuRow]> pill-menu-items: [];
+    callback pill-clicked();
+    callback pill-web-clicked();
+    callback pill-menu-invoke(int);
+
+    callback plugin-toggle(string);
+    callback plugin-reload(string);
+    callback plugins-rescan();
+    callback plugins-open-dir();
+
+    callback toggle-plugin-settings(string);
+    callback set-setting-bool(string, string, bool);
+    callback set-setting-text(string, string, string);
+    callback paste-setting-text(string, string);
+    callback pick-setting-folder(string, string);
+    callback reset-setting(string, string);
+    callback trigger-setting-action(string, string);
+}
+
+component PlugBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> is-danger: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    min-width: 0px;
+    height: 29px * Theme.ui-scale;
+    border-radius: Theme.radius-sm;
+    background: !root.enabled
+        ? Theme.glass-well
+        : (ta.has-hover
+        ? (root.is-danger ? Theme.danger : (root.active ? Theme.accent-hover : Theme.glass-control-hover))
+        : (root.active ? Theme.accent : Theme.glass-control));
+    border-width: 1px;
+    border-color: (root.active && root.enabled) || (ta.has-hover && root.is-danger && root.enabled)
+        ? transparent
+        : Theme.glass-hairline;
+    opacity: root.enabled ? 1.0 : 0.52;
+    clip: true;
+    animate background { duration: 110ms; }
+
+    Text {
+        x: 6px;
+        width: max(0px, parent.width - 12px);
+        height: 100%;
+        text: root.label;
+        color: !root.enabled
+            ? Theme.text-muted
+            : (ta.has-hover && root.is-danger
+            ? #ffffff
+            : (root.active ? Theme.accent-fg : Theme.text-primary));
+        font-size: 12px * Theme.ui-scale;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PlugIconBtn inherits Rectangle {
+    in property <string> glyph;
+    in property <bool> is-danger: false;
+    callback clicked();
+
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: ta.has-hover
+        ? (root.is-danger ? Theme.danger : Theme.glass-control-hover)
+        : Theme.glass-control;
+    animate background { duration: 100ms; }
+
+    PhIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        glyph: root.glyph;
+        size: 13px;
+        icon-color: ta.has-hover
+            ? (root.is-danger ? #ffffff : Theme.accent)
+            : Theme.text-muted;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PluginSettingRow inherits VerticalLayout {
+    in property <string> plugin-id;
+    in property <bool> plugin-running: false;
+    in property <PluginSettingItem> item;
+    in property <int> sync-seq: 0;
+
+    property <string> draft: "";
+
+    spacing: 5px;
+
+    init => {
+        root.draft = root.item.text-value;
+    }
+
+    changed sync-seq => {
+        root.draft = root.item.text-value;
+    }
+
+    // 1. TOGGLE
+    if root.item.kind == "toggle": HorizontalLayout {
+        spacing: 8px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            alignment: center;
+            spacing: 2px;
+
+            Text {
+                text: root.item.label;
+                color: Theme.text-primary;
+                font-size: 12.5px * Theme.ui-scale;
+                font-weight: 700;
+                wrap: word-wrap;
+            }
+
+            if root.item.description != "": Text {
+                text: root.item.description;
+                color: Theme.text-muted;
+                font-size: 11.5px * Theme.ui-scale;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PlugBtn {
+                width: 60px * Theme.ui-scale;
+                height: 27px * Theme.ui-scale;
+                label: root.item.bool-value ? Tr.on-label : Tr.off-label;
+                active: root.item.bool-value;
+                clicked => {
+                    PluginsState.set-setting-bool(
+                        root.plugin-id,
+                        root.item.key,
+                        !root.item.bool-value,
+                    );
+                }
+            }
+        }
+    }
+
+    // 2. SELECT
+    if root.item.kind == "select": VerticalLayout {
+        spacing: 5px;
+
+        Text {
+            text: root.item.label;
+            color: Theme.text-primary;
+            font-size: 12.5px * Theme.ui-scale;
+            font-weight: 700;
+            wrap: word-wrap;
+        }
+
+        if root.item.description != "": Text {
+            text: root.item.description;
+            color: Theme.text-muted;
+            font-size: 11.5px * Theme.ui-scale;
+            font-weight: 500;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            height: 28px * Theme.ui-scale;
+            spacing: 5px;
+
+            for opt in root.item.options: PlugBtn {
+                horizontal-stretch: 1;
+                height: 28px * Theme.ui-scale;
+                label: opt.label;
+                active: opt.active;
+                clicked => {
+                    PluginsState.set-setting-text(
+                        root.plugin-id,
+                        root.item.key,
+                        opt.value,
+                    );
+                }
+            }
+        }
+    }
+
+    // 3. TEXT (с опциональными быстрыми пресетами зеркал/значений)
+    if root.item.kind == "text": VerticalLayout {
+        spacing: 5px;
+
+        HorizontalLayout {
+            spacing: 6px;
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.item.label;
+                color: Theme.text-primary;
+                font-size: 12.5px * Theme.ui-scale;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.item.is-set: PlugBtn {
+                horizontal-stretch: 0;
+                width: 58px * Theme.ui-scale;
+                height: 22px * Theme.ui-scale;
+                label: Tr.plugins-reset;
+                clicked => {
+                    PluginsState.reset-setting(root.plugin-id, root.item.key);
+                }
+            }
+        }
+
+        if root.item.description != "": Text {
+            text: root.item.description;
+            color: Theme.text-muted;
+            font-size: 11.5px * Theme.ui-scale;
+            font-weight: 500;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            height: 32px * Theme.ui-scale;
+            spacing: 5px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                border-radius: Theme.radius-sm;
+                background: Theme.glass-control;
+                border-width: 1px;
+                border-color: txt-in.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: 4px;
+
+                    txt-in := OpvsTextInput {
+                        horizontal-stretch: 1;
+                        text <=> root.draft;
+                        placeholder: root.item.placeholder;
+                        font-family: Theme.font-mono;
+                        font-size: 11.5px * Theme.ui-scale;
+                        font-weight: 500;
+                        accepted => {
+                            PluginsState.set-setting-text(
+                                root.plugin-id,
+                                root.item.key,
+                                root.draft,
+                            );
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PlugIconBtn {
+                            glyph: Icons.clipboard;
+                            clicked => {
+                                PluginsState.paste-setting-text(
+                                    root.plugin-id,
+                                    root.item.key,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            PlugBtn {
+                horizontal-stretch: 0;
+                width: 44px * Theme.ui-scale;
+                height: 32px * Theme.ui-scale;
+                label: "OK";
+                active: root.draft != root.item.text-value;
+                clicked => {
+                    PluginsState.set-setting-text(
+                        root.plugin-id,
+                        root.item.key,
+                        root.draft,
+                    );
+                }
+            }
+        }
+
+        if root.item.options.length > 0: HorizontalLayout {
+            height: 26px * Theme.ui-scale;
+            spacing: 5px;
+
+            for opt in root.item.options: PlugBtn {
+                horizontal-stretch: 1;
+                height: 26px * Theme.ui-scale;
+                label: opt.label;
+                active: opt.active;
+                clicked => {
+                    PluginsState.set-setting-text(
+                        root.plugin-id,
+                        root.item.key,
+                        opt.value,
+                    );
+                }
+            }
+        }
+    }
+
+    // 4. SECRET (маскированный токен / cookie — не светится открытым текстом)
+    if root.item.kind == "secret": VerticalLayout {
+        spacing: 5px;
+
+        HorizontalLayout {
+            spacing: 6px;
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.item.label;
+                color: Theme.text-primary;
+                font-size: 12.5px * Theme.ui-scale;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.item.is-set: Text {
+                horizontal-stretch: 0;
+                text: root.item.secret-hint != ""
+                    ? root.item.secret-hint
+                    : Tr.plugins-secret-set;
+                color: Theme.accent;
+                font-family: Theme.font-mono;
+                font-size: 10.5px * Theme.ui-scale;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            if root.item.is-set: PlugBtn {
+                horizontal-stretch: 0;
+                width: 68px * Theme.ui-scale;
+                height: 22px * Theme.ui-scale;
+                label: Tr.plugins-clear;
+                is-danger: true;
+                clicked => {
+                    PluginsState.reset-setting(root.plugin-id, root.item.key);
+                }
+            }
+        }
+
+        if root.item.description != "": Text {
+            text: root.item.description;
+            color: Theme.text-muted;
+            font-size: 11.5px * Theme.ui-scale;
+            font-weight: 500;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            height: 32px * Theme.ui-scale;
+            spacing: 5px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                border-radius: Theme.radius-sm;
+                background: Theme.glass-control;
+                border-width: 1px;
+                border-color: sec-in.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: 4px;
+
+                    sec-in := OpvsTextInput {
+                        horizontal-stretch: 1;
+                        text <=> root.draft;
+                        placeholder: root.item.is-set
+                            ? (root.item.secret-hint != ""
+                            ? root.item.secret-hint
+                            : root.item.placeholder)
+                            : root.item.placeholder;
+                        font-family: Theme.font-mono;
+                        font-size: 11.5px * Theme.ui-scale;
+                        font-weight: 500;
+                        accepted => {
+                            if (root.draft != "") {
+                                PluginsState.set-setting-text(
+                                    root.plugin-id,
+                                    root.item.key,
+                                    root.draft,
+                                );
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PlugIconBtn {
+                            glyph: Icons.clipboard;
+                            clicked => {
+                                PluginsState.paste-setting-text(
+                                    root.plugin-id,
+                                    root.item.key,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            PlugBtn {
+                horizontal-stretch: 0;
+                width: 44px * Theme.ui-scale;
+                height: 32px * Theme.ui-scale;
+                label: "OK";
+                active: root.draft != "";
+                enabled: root.draft != "";
+                clicked => {
+                    PluginsState.set-setting-text(
+                        root.plugin-id,
+                        root.item.key,
+                        root.draft,
+                    );
+                }
+            }
+        }
+    }
+
+    // 5. PATH (папка на диске + нативный диалог выбора)
+    if root.item.kind == "path": VerticalLayout {
+        spacing: 5px;
+
+        HorizontalLayout {
+            spacing: 6px;
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.item.label;
+                color: Theme.text-primary;
+                font-size: 12.5px * Theme.ui-scale;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.item.is-set: PlugBtn {
+                horizontal-stretch: 0;
+                width: 58px * Theme.ui-scale;
+                height: 22px * Theme.ui-scale;
+                label: Tr.plugins-reset;
+                clicked => {
+                    PluginsState.reset-setting(root.plugin-id, root.item.key);
+                }
+            }
+        }
+
+        if root.item.description != "": Text {
+            text: root.item.description;
+            color: Theme.text-muted;
+            font-size: 11.5px * Theme.ui-scale;
+            font-weight: 500;
+            wrap: word-wrap;
+        }
+
+        HorizontalLayout {
+            height: 32px * Theme.ui-scale;
+            spacing: 5px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                border-radius: Theme.radius-sm;
+                background: Theme.glass-control;
+                border-width: 1px;
+                border-color: path-in.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: 4px;
+
+                    path-in := OpvsTextInput {
+                        horizontal-stretch: 1;
+                        text <=> root.draft;
+                        placeholder: root.item.placeholder;
+                        font-family: Theme.font-mono;
+                        font-size: 11.5px * Theme.ui-scale;
+                        font-weight: 500;
+                        accepted => {
+                            PluginsState.set-setting-text(
+                                root.plugin-id,
+                                root.item.key,
+                                root.draft,
+                            );
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PlugIconBtn {
+                            glyph: Icons.folder-open;
+                            clicked => {
+                                PluginsState.pick-setting-folder(
+                                    root.plugin-id,
+                                    root.item.key,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            PlugBtn {
+                horizontal-stretch: 0;
+                width: 44px * Theme.ui-scale;
+                height: 32px * Theme.ui-scale;
+                label: "OK";
+                active: root.draft != root.item.text-value;
+                clicked => {
+                    PluginsState.set-setting-text(
+                        root.plugin-id,
+                        root.item.key,
+                        root.draft,
+                    );
+                }
+            }
+        }
+    }
+
+    // 6. ACTION (кнопка запуска команды плагина)
+    if root.item.kind == "action": PlugBtn {
+        height: 29px * Theme.ui-scale;
+        label: root.item.label;
+        is-danger: root.item.danger;
+        enabled: root.plugin-running;
+        clicked => {
+            PluginsState.trigger-setting-action(root.plugin-id, root.item.key);
+        }
+    }
+}
+
+export component PluginsSection inherits VerticalLayout {
+    spacing: 8px;
+
+    HorizontalLayout {
+        height: 30px * Theme.ui-scale;
+        spacing: 6px;
+
+        PlugBtn {
+            horizontal-stretch: 1;
+            height: 30px * Theme.ui-scale;
+            label: Tr.plugins-rescan;
+            active: true;
+            clicked => { PluginsState.plugins-rescan(); }
+        }
+
+        PlugBtn {
+            horizontal-stretch: 1;
+            height: 30px * Theme.ui-scale;
+            label: Tr.plugins-open-dir;
+            clicked => { PluginsState.plugins-open-dir(); }
+        }
+    }
+
+    if PluginsState.plugins.length == 0: Text {
+        text: Tr.plugins-empty;
+        color: Theme.text-muted;
+        font-size: 12px * Theme.ui-scale;
+        font-weight: 500;
+        wrap: word-wrap;
+    }
+
+    for plug in PluginsState.plugins: Rectangle {
+        property <bool> is-expanded: plug.has-settings
+            && PluginsState.expanded-plugin-id == plug.id;
+        property <float> expand-t: self.is-expanded ? 1.0 : 0.0;
+        animate expand-t {
+            duration: 260ms;
+            easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+        }
+
+        border-radius: 8px;
+        background: Theme.glass-well;
+        border-width: 1px;
+        border-color: plug.status == "error"
+            ? Theme.danger
+            : ((plug.status == "running" || self.is-expanded) ? Theme.accent : Theme.glass-hairline);
+        clip: true;
+        animate border-color { duration: 150ms; }
+
+        VerticalLayout {
+            padding: 10px;
+            spacing: 6px;
+
+            HorizontalLayout {
+                spacing: 6px;
+
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: plug.version != ""
+                        ? (plug.name + " v" + plug.version)
+                        : plug.name;
+                    color: Theme.text-primary;
+                    font-size: 13px * Theme.ui-scale;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                Text {
+                    horizontal-stretch: 0;
+                    text: plug.status == "running"
+                        ? Tr.plugins-status-running
+                        : (plug.status == "error"
+                        ? Tr.plugins-status-error
+                        : Tr.plugins-status-off);
+                    color: plug.status == "error"
+                        ? Theme.danger
+                        : (plug.status == "running" ? Theme.accent : Theme.text-muted);
+                    font-family: Theme.font-mono;
+                    font-size: 11px * Theme.ui-scale;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+            }
+
+            if plug.description != "" || plug.author != "": Text {
+                text: plug.author != "" && plug.description != ""
+                    ? (plug.author + " • " + plug.description)
+                    : (plug.description != "" ? plug.description : plug.author);
+                color: Theme.text-muted;
+                font-size: 12px * Theme.ui-scale;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            if plug.permissions-label != "": Text {
+                text: plug.permissions-label;
+                color: Theme.accent;
+                font-family: Theme.font-mono;
+                font-size: 11px * Theme.ui-scale;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            if plug.providers-label != "": Text {
+                text: plug.providers-label;
+                color: Theme.text-muted;
+                font-family: Theme.font-mono;
+                font-size: 11px * Theme.ui-scale;
+                font-weight: 500;
+                overflow: elide;
+            }
+
+            if plug.last-error != "": Text {
+                text: plug.last-error;
+                color: Theme.danger;
+                font-family: Theme.font-mono;
+                font-size: 11.5px * Theme.ui-scale;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            if plug.can-toggle: HorizontalLayout {
+                height: 29px * Theme.ui-scale;
+                spacing: 6px;
+
+                PlugBtn {
+                    horizontal-stretch: 1;
+                    height: 29px * Theme.ui-scale;
+                    label: plug.enabled ? Tr.on-label : Tr.off-label;
+                    active: plug.enabled;
+                    clicked => { PluginsState.plugin-toggle(plug.id); }
+                }
+
+                if plug.has-settings: PlugBtn {
+                    horizontal-stretch: 1;
+                    height: 29px * Theme.ui-scale;
+                    label: is-expanded ? Tr.plugins-settings-hide : Tr.plugins-settings-btn;
+                    active: is-expanded;
+                    clicked => { PluginsState.toggle-plugin-settings(plug.id); }
+                }
+
+                PlugBtn {
+                    width: 82px * Theme.ui-scale;
+                    height: 29px * Theme.ui-scale;
+                    label: Tr.plugins-reload;
+                    clicked => { PluginsState.plugin-reload(plug.id); }
+                }
+            }
+
+            if is-expanded || expand-t > 0.005: Rectangle {
+                height: plug-set-col.preferred-height * expand-t;
+                clip: true;
+                background: transparent;
+
+                plug-set-col := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    opacity: min(1.0, expand-t * 1.25);
+
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.glass-hairline;
+                    }
+
+                    if plug.status != "running": Text {
+                        text: Tr.plugins-enable-for-actions;
+                        color: Theme.text-muted;
+                        font-family: Theme.font-mono;
+                        font-size: 11px * Theme.ui-scale;
+                        wrap: word-wrap;
+                    }
+
+                    for setting in PluginsState.active-settings: PluginSettingRow {
+                        plugin-id: plug.id;
+                        plugin-running: plug.status == "running";
+                        item: setting;
+                        sync-seq: PluginsState.settings-sync-seq;
+                    }
+                }
+            }
+        }
+    }
+}

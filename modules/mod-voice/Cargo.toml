@@ -1,0 +1,15 @@
+[package]
+name = "mod-voice"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+opvs-core = { path = "../../crates/opvs-core" }
+mod-party = { path = "../mod-party" }
+anyhow.workspace = true
+bytes.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+webrtc.workspace = true
+cpal.workspace = true
+nnnoiseless.workspace = true

@@ -1,0 +1,1547 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon, IconButton } from "icons.slint";
+import { MarqueeText } from "marquee_text.slint";
+import { PluginsState } from "plugins_section.slint";
+
+export component PlayerBar inherits Rectangle {
+    in property <bool> glass-surface: false;
+    in property <bool> has-video: false;
+    in property <bool> is-audio-mode: false;
+    in property <bool> has-audio-cover: false;
+    in property <image> audio-cover;
+    in property <bool> has-waveform: false;
+    in property <image> waveform-bg;
+    in property <image> waveform-fg;
+    in property <bool> has-scrub-preview: false;
+    in property <image> scrub-preview-frame;
+    in property <bool> signal-path-active: false;
+
+    in property <bool> is-playing: false;
+    in property <bool> is-stopped: false;
+    in property <bool> is-mini: false;
+    in property <bool> is-fullscreen: false;
+    in property <bool> is-muted: false;
+    in property <int> repeat-mode: 0; // 0=Off, 1=One, 2=All
+    in property <bool> shuffle-enabled: false;
+    in property <bool> favorite-active: false;
+    in property <bool> tracks-active: false;
+    in property <bool> queue-active: false;
+    in property <int> queue-count: 0;
+
+    in property <string> media-title: "OPVS";
+    in property <string> media-subtitle: Tr.idle-subtitle;
+    in property <float> position: 0.0;
+    in property <float> duration: 0.0;
+    in property <string> pos-text: "00:00";
+    in property <string> dur-text: "00:00";
+    in property <float> volume: 80.0;
+    in property <float> volume-max: 100.0;
+
+    in property <string> quality-badge: "";
+    in property <string> quality-line1: "";
+    in property <string> quality-line2: "";
+    in property <bool> quality-hires: false;
+
+    callback play-clicked();
+    callback pause-clicked();
+    callback stop-clicked();
+    callback step-press(int);
+    callback step-release(int, bool);
+    callback step-cancel();
+    callback toggle-shuffle();
+    callback cycle-repeat();
+    callback toggle-favorite();
+    callback seek-to(float);
+    callback seek-relative(float);
+    callback timeline-preview-request(float);
+    callback set-volume(float);
+    callback toggle-mute();
+    callback open-tracks();
+    callback open-queue();
+    callback toggle-fullscreen();
+    callback toggle-signal-path();
+    callback open-audio-stage();
+    callback user-activity();
+
+    // Плавный скраббинг: во время перетаскивания двигаем playhead и таймкод в UI,
+    // а реальный seek отправляем один раз при отпускании.
+    property <bool> is-scrubbing: false;
+    property <float> scrub-pos: 0.0;
+    property <float> display-pos: root.is-scrubbing ? root.scrub-pos : root.position;
+    property <float> progress-frac: root.duration > 0
+        ? min(1.0, max(0.0, root.display-pos / root.duration))
+        : 0.0;
+
+    // Превью кадра и таймкода при наведении / скраббинге видео-таймлайна
+    property <bool> preview-active: false;
+    property <float> preview-frac: 0.0;
+    property <float> preview-sec: root.preview-frac * max(0.0, root.duration);
+    property <bool> can-video-preview: !root.is-mini
+        && root.has-video
+        && !root.is-audio-mode
+        && !root.is-stopped
+        && root.duration > 0.2;
+    property <bool> show-preview-popup: !root.show-waveform
+        && root.preview-active
+        && root.has-video
+        && !root.is-stopped
+        && root.duration > 0.2;
+    property <bool> show-preview-image: root.can-video-preview
+        && root.has-scrub-preview
+        && root.scrub-preview-frame.width > 0
+        && root.scrub-preview-frame.height > 0;
+
+    property <int> prev-total: Math.floor(max(0.0, root.preview-sec));
+    property <int> prev-h: Math.floor(max(0.0, root.preview-sec) / 3600.0);
+    property <int> prev-m: Math.floor((max(0.0, root.preview-sec) - root.prev-h * 3600.0) / 60.0);
+    property <int> prev-s: max(0, root.prev-total - root.prev-h * 3600 - root.prev-m * 60);
+    property <string> preview-time-text: (root.prev-h > 0 ? ((root.prev-h < 10 ? "0" : "") + root.prev-h + ":") : "")
+        + (root.prev-m < 10 ? "0" : "") + root.prev-m + ":"
+        + (root.prev-s < 10 ? "0" : "") + root.prev-s;
+
+    changed has-video => {
+        if (!root.has-video) {
+            root.preview-active = false;
+        }
+    }
+    changed is-audio-mode => {
+        if (root.is-audio-mode) {
+            root.preview-active = false;
+        }
+    }
+    changed is-stopped => {
+        if (root.is-stopped) {
+            root.preview-active = false;
+        }
+    }
+
+    property <float> eff-vol-max: max(50.0, root.volume-max);
+    property <float> vol-frac: min(1.0, max(0.0, root.volume / root.eff-vol-max));
+    property <bool> boost-enabled: root.eff-vol-max > 100.5;
+    property <bool> boost-active: !root.is-muted && root.volume > 100.5;
+    property <float> unity-frac: min(1.0, 100.0 / root.eff-vol-max);
+
+    property <bool> is-paused-active: root.has-video && !root.is-playing && !root.is-stopped;
+    property <bool> has-quality-info: root.quality-badge != "" || root.quality-line1 != "";
+    property <bool> is-real-hires: root.is-audio-mode && root.quality-hires;
+    property <string> quality-primary-line: root.is-audio-mode
+        ? (root.quality-line1 != "" ? root.quality-line1 : root.quality-badge)
+        : (root.quality-badge != "" && root.quality-line1 != ""
+        ? (root.quality-badge + " · " + root.quality-line1)
+        : (root.quality-line1 != "" ? root.quality-line1 : root.quality-badge));
+
+    property <int> scrub-total: Math.floor(max(0.0, root.scrub-pos));
+    property <int> scrub-h: Math.floor(max(0.0, root.scrub-pos) / 3600.0);
+    property <int> scrub-m: Math.floor((max(0.0, root.scrub-pos) - root.scrub-h * 3600.0) / 60.0);
+    property <int> scrub-s: max(0, root.scrub-total - root.scrub-h * 3600 - root.scrub-m * 60);
+    property <string> shown-pos-text: root.is-scrubbing
+        ? ((root.scrub-h > 0 ? ((root.scrub-h < 10 ? "0" : "") + root.scrub-h + ":") : "")
+        + (root.scrub-m < 10 ? "0" : "") + root.scrub-m + ":"
+        + (root.scrub-s < 10 ? "0" : "") + root.scrub-s)
+        : root.pos-text;
+
+    property <bool> show-waveform: !root.is-mini && root.is-audio-mode && root.has-waveform;
+    property <bool> show-full-transport: !root.is-mini && root.width >= 760px;
+    property <bool> show-center-times: !root.is-mini && root.width >= 1120px;
+    property <bool> show-vol-slider: !root.is-mini && root.width >= 940px;
+    property <bool> show-quality-badge: !root.is-mini && root.width >= 1020px;
+    property <bool> show-full-quality: !root.is-mini && root.width >= 1360px;
+
+    property <length> overhang: root.show-waveform ? 42px : 11px;
+    property <length> bar-h: root.is-mini ? 60px : 84px;
+    out property <length> dock-body-h: root.show-waveform ? (root.bar-h + root.overhang) : root.bar-h;
+    property <length> center-half: root.is-mini
+        ? 94px
+        : (root.show-center-times ? 218px : (root.show-full-transport ? 156px : 108px));
+
+    height: root.bar-h + root.overhang;
+    background: transparent;
+
+    // Фон дока (поверх видео — полупрозрачное стекло Layer 3, вне видео — плотный бар)
+        Rectangle {
+        x: 0;
+        y: root.overhang;
+        width: 100%;
+        height: root.bar-h;
+        background: root.glass-surface ? Theme.bg-bar-glass : Theme.bg-bar;
+        clip: true;
+
+        if Theme.has-skin-texture: Image {
+            width: 100%;
+            height: 100%;
+            source: Theme.skin-texture;
+            image-fit: cover;
+            opacity: Theme.skin-opacity * 0.65;
+        }
+
+        TouchArea {
+            changed mouse-x => { root.user-activity(); }
+            changed mouse-y => { root.user-activity(); }
+        }
+    }
+
+    // 1. ЛЕВАЯ ЗОНА (обложка + название + избранное; в мини/узком окне — компактный таймкод)
+    HorizontalLayout {
+        x: 0;
+        y: root.overhang;
+        width: max(0px, parent.width / 2 - root.center-half);
+        height: root.bar-h;
+        spacing: 12px;
+        padding-right: 12px;
+
+        // Обложка edge-to-edge
+        if !root.is-mini: Rectangle {
+            horizontal-stretch: 0;
+            width: root.bar-h;
+            height: root.bar-h;
+            background: @linear-gradient(135deg, #3a1f3d 0%, #c84b31 52%, #141414 100%);
+            clip: true;
+
+            if root.is-audio-mode && root.has-audio-cover: Image {
+                width: 100%;
+                height: 100%;
+                source: root.audio-cover;
+                image-fit: cover;
+            }
+
+            if !(root.is-audio-mode && root.has-audio-cover): PhIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                glyph: (root.has-video && !root.is-audio-mode) ? Icons.film : Icons.music;
+                size: 30px;
+                filled: true;
+                icon-color: #ffffffd8;
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-audio-stage(); }
+            }
+        }
+
+        // Название + подзаголовок
+                if !root.is-mini: VerticalLayout {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            alignment: center;
+            spacing: 3px;
+
+            MarqueeText {
+                text: root.media-title;
+                text-color: Theme.text-primary;
+                font-size: 14.5px;
+                font-weight: 700;
+                active: root.opacity > 0.05;
+            }
+
+            Text {
+                text: root.media-subtitle;
+                color: Theme.text-muted;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+
+        // Избранное ♡ рядом с названием трека
+                if !root.is-mini: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            IconButton {
+                width: 34px;
+                height: 34px;
+                clicked => { root.toggle-favorite(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.heart;
+                    size: 19px;
+                    filled: root.favorite-active;
+                    icon-color: root.favorite-active ? Theme.accent : Theme.text-muted;
+                }
+            }
+        }
+
+        // Компактная пилюля активного плагина (клик открывает нативное меню действий)
+                if !root.is-mini && PluginsState.pill-visible && root.width >= 680px: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 28px;
+                width: min(116px, pill-row.preferred-width);
+                border-radius: 14px;
+                background: PluginsState.pill-active
+                    ? (pill-ta.has-hover ? Theme.accent-hover : Theme.accent)
+                    : (pill-ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: 1px;
+                border-color: (PluginsState.pill-active || PluginsState.pill-menu-open)
+                    ? Theme.accent
+                    : Theme.border-subtle;
+                clip: true;
+                animate background { duration: 110ms; }
+
+                pill-row := HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 9px;
+                    spacing: 5px;
+                    alignment: center;
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PhIcon {
+                            glyph: PluginsState.pill-icon == "check"
+                                ? Icons.check
+                                : (PluginsState.pill-icon == "link" ? Icons.link : Icons.film);
+                            size: 13px;
+                            filled: PluginsState.pill-active;
+                            icon-color: PluginsState.pill-active ? Theme.accent-fg : Theme.accent;
+                        }
+                    }
+
+                    Text {
+                        text: PluginsState.pill-label;
+                        color: PluginsState.pill-active ? Theme.accent-fg : Theme.text-primary;
+                        font-family: Theme.font-mono;
+                        font-size: 11px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                pill-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => {
+                        root.user-activity();
+                        PluginsState.pill-clicked();
+                    }
+                }
+            }
+        }
+
+        // Компактный вертикальный таймкод (для мини-плеера и узкого окна)
+        if root.is-mini || !root.show-center-times: VerticalLayout {
+            horizontal-stretch: 0;
+            width: root.is-mini ? 64px : 56px;
+            padding-left: root.is-mini ? 10px : 0px;
+            alignment: center;
+            spacing: 3px;
+
+            Text {
+                text: root.shown-pos-text;
+                color: root.is-scrubbing ? Theme.accent : Theme.text-primary;
+                font-family: Theme.font-mono;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: root.is-mini ? left : right;
+            }
+
+            Text {
+                text: root.dur-text;
+                color: Theme.text-muted;
+                font-family: Theme.font-mono;
+                font-size: 11px;
+                font-weight: 400;
+                horizontal-alignment: root.is-mini ? left : right;
+            }
+        }
+    }
+
+    // 2. ЦЕНТРАЛЬНЫЙ 7-КНОПОЧНЫЙ ТРАНСПОРТ (🔀 ⏮ ■ ▶ ⏸ ⏭ 🔁, ▶ строго по центру)
+    HorizontalLayout {
+        width: self.preferred-width;
+        x: (parent.width - self.width) / 2;
+        y: root.overhang;
+        height: root.bar-h;
+        spacing: root.is-mini ? 4px : (root.show-full-transport ? 7px : 5px);
+        alignment: center;
+
+        if root.show-center-times: Text {
+            width: 52px;
+            text: root.shown-pos-text;
+            color: root.is-scrubbing ? Theme.accent : Theme.text-primary;
+            font-family: Theme.font-mono;
+            font-size: 12px;
+            font-weight: 700;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+        }
+
+        // 1. Shuffle (🔀)
+        if root.show-full-transport: VerticalLayout {
+            alignment: center;
+
+            IconButton {
+                width: 34px;
+                height: 34px;
+                clicked => { root.toggle-shuffle(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.shuffle;
+                    size: 18px;
+                    icon-color: root.shuffle-enabled ? Theme.accent : Theme.text-muted;
+                }
+            }
+        }
+
+        // 2. Prev (⏮ — клик: пред. трек / -10с; удержание: плавная перемотка назад)
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: root.is-mini ? 30px : (root.show-full-transport ? 36px : 34px);
+                height: self.width;
+                border-radius: Theme.radius-sm;
+                background: prev-ta.pressed
+                    ? Theme.surface-hover
+                    : (prev-ta.has-hover ? Theme.surface : transparent);
+                animate background { duration: 100ms; }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.skip-back;
+                    size: root.is-mini ? 17px : 19px;
+                    filled: true;
+                    icon-color: prev-ta.pressed ? Theme.accent : Theme.text-primary;
+                }
+
+                prev-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                            root.user-activity();
+                            root.step-press(-1);
+                        } else if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
+                            let inside = self.mouse-x >= 0px && self.mouse-x <= self.width
+                                && self.mouse-y >= 0px && self.mouse-y <= self.height;
+                            root.step-release(-1, inside);
+                        } else if (ev.kind == PointerEventKind.cancel) {
+                            root.step-cancel();
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Stop (■ — сброс в 00:00 + освобождение аудиовыхода без закрытия сцены)
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: root.is-mini ? 30px : (root.show-full-transport ? 36px : 34px);
+                height: self.width;
+                border-radius: Theme.radius-sm;
+                background: stop-ta.has-hover ? Theme.surface-hover : transparent;
+                animate background { duration: 100ms; }
+
+                Rectangle {
+                    width: root.is-mini ? 11px : 13px;
+                    height: self.width;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 2px;
+                    background: (stop-ta.has-hover || root.is-stopped)
+                        ? Theme.accent
+                        : (root.has-video ? Theme.text-primary : Theme.text-muted);
+                    animate background { duration: 100ms; }
+                }
+
+                stop-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => {
+                        root.user-activity();
+                        root.stop-clicked();
+                    }
+                }
+            }
+        }
+
+        // 4. Play (▶ — крупная центральная кнопка; старт / рестарт текущего трека с 00:00)
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: root.is-mini ? 38px : 46px;
+                height: self.width;
+                border-radius: Theme.radius-sm;
+                background: play-ta.has-hover ? Theme.surface-hover : transparent;
+                animate background { duration: 110ms; }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.play;
+                    size: root.is-mini ? 23px : 29px;
+                    filled: true;
+                    icon-color: (root.is-playing || play-ta.has-hover) ? Theme.accent : Theme.text-primary;
+                }
+
+                play-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => {
+                        root.user-activity();
+                        root.play-clicked();
+                    }
+                }
+            }
+        }
+
+        // 5. Pause (⏸ — пауза / снятие паузы)
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: root.is-mini ? 30px : (root.show-full-transport ? 36px : 34px);
+                height: self.width;
+                border-radius: Theme.radius-sm;
+                background: pause-ta.has-hover ? Theme.surface-hover : transparent;
+                animate background { duration: 100ms; }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.pause;
+                    size: root.is-mini ? 16px : 18px;
+                    filled: true;
+                    icon-color: (root.is-paused-active || pause-ta.has-hover)
+                        ? Theme.accent
+                        : (root.has-video ? Theme.text-primary : Theme.text-muted);
+                }
+
+                pause-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => {
+                        root.user-activity();
+                        root.pause-clicked();
+                    }
+                }
+            }
+        }
+
+        // 6. Next (⏭ — клик: след. трек / +10с; удержание: плавная перемотка вперёд)
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: root.is-mini ? 30px : (root.show-full-transport ? 36px : 34px);
+                height: self.width;
+                border-radius: Theme.radius-sm;
+                background: next-ta.pressed
+                    ? Theme.surface-hover
+                    : (next-ta.has-hover ? Theme.surface : transparent);
+                animate background { duration: 100ms; }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.skip-forward;
+                    size: root.is-mini ? 17px : 19px;
+                    filled: true;
+                    icon-color: next-ta.pressed ? Theme.accent : Theme.text-primary;
+                }
+
+                next-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                            root.user-activity();
+                            root.step-press(1);
+                        } else if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up) {
+                            let inside = self.mouse-x >= 0px && self.mouse-x <= self.width
+                                && self.mouse-y >= 0px && self.mouse-y <= self.height;
+                            root.step-release(1, inside);
+                        } else if (ev.kind == PointerEventKind.cancel) {
+                            root.step-cancel();
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Repeat (🔁 — Off -> Repeat One [1] -> Repeat All)
+        if root.show-full-transport: VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: Theme.radius-sm;
+                background: rep-ta.has-hover ? Theme.surface-hover : transparent;
+                animate background { duration: 100ms; }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.repeat;
+                    size: 18px;
+                    icon-color: root.repeat-mode > 0 ? Theme.accent : Theme.text-muted;
+                }
+
+                // Маркер «1» для режима повтора одного файла
+                if root.repeat-mode == 1: Rectangle {
+                    x: parent.width - 13px;
+                    y: 2px;
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    background: Theme.accent;
+
+                    Text {
+                        text: "1";
+                        color: Theme.accent-fg;
+                        font-family: Theme.font-mono;
+                        font-size: 8.5px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                rep-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => {
+                        root.user-activity();
+                        root.cycle-repeat();
+                    }
+                }
+            }
+        }
+
+        if root.show-center-times: Text {
+            width: 52px;
+            text: root.dur-text;
+            color: Theme.text-muted;
+            font-family: Theme.font-mono;
+            font-size: 12px;
+            font-weight: 500;
+            horizontal-alignment: left;
+            vertical-alignment: center;
+        }
+    }
+
+    // 3A. ПРАВАЯ ЗОНА (Обычный режим: Громкость | Техстрока / Hi-Res | Панель, Очередь, Фуллскрин)
+    if !root.is-mini: HorizontalLayout {
+        x: parent.width / 2 + root.center-half;
+        y: root.overhang;
+        width: max(0px, parent.width / 2 - root.center-half);
+        height: root.bar-h;
+        padding-left: 6px;
+        padding-right: 16px;
+        spacing: 7px;
+        alignment: end;
+
+        // Динамик (адаптивный уровень + мьют + колесо мыши ±5%)
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: Theme.radius-sm;
+                background: mute-btn-ta.has-hover ? Theme.surface-hover : transparent;
+                animate background { duration: 110ms; }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: (root.is-muted || root.volume <= 0.5)
+                        ? Icons.speaker-slash
+                        : (root.volume < 50.0 ? Icons.speaker-low : Icons.speaker-high);
+                    size: 19px;
+                    icon-color: root.is-muted
+                        ? Theme.danger
+                        : (root.boost-active ? Theme.danger : Theme.text-primary);
+                }
+
+                mute-btn-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => {
+                        root.user-activity();
+                        root.toggle-mute();
+                    }
+                    scroll-event(ev) => {
+                        if (ev.delta-y > 0px) {
+                            root.user-activity();
+                            root.set-volume(min(root.eff-vol-max, root.volume + 5.0));
+                            return accept;
+                        } else if (ev.delta-y < 0px) {
+                            root.user-activity();
+                            root.set-volume(max(0.0, root.volume - 5.0));
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+
+        // Ползунок громкости (потолок 0..volume-max, метка 100% и подкраска зоны буста, колесо ±5%)
+        if root.show-vol-slider: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: root.width >= 1180px ? 88px : 68px;
+                height: 30px;
+                background: transparent;
+
+                vol-track := Rectangle {
+                    y: 13px;
+                    width: 100%;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: Theme.is-light ? #0000001e : #ffffff24;
+                    clip: true;
+
+                    // Постоянная лёгкая подкраска участка >100%, чтобы не забыть о бусте в настройках
+                    if root.boost-enabled: Rectangle {
+                        x: parent.width * root.unity-frac;
+                        y: 0;
+                        width: max(0px, parent.width * (1.0 - root.unity-frac));
+                        height: parent.height;
+                        background: #e5484d40;
+                    }
+
+                    // Базовое заполнение до 100% (или до volume-max, если потолок <= 100%)
+                    Rectangle {
+                        x: 0;
+                        y: 0;
+                        height: 100%;
+                        border-radius: 2px;
+                        background: root.is-muted ? Theme.text-muted : Theme.accent;
+                        width: parent.width * min(root.vol-frac, root.unity-frac);
+                    }
+
+                    // Активное заполнение выше 100% в сигнальном цвете буста
+                    if root.boost-active: Rectangle {
+                        x: parent.width * root.unity-frac;
+                        y: 0;
+                        height: 100%;
+                        background: Theme.danger;
+                        width: max(0px, parent.width * (root.vol-frac - root.unity-frac));
+                    }
+                }
+
+                // Риска отметки 100% на шкале при включённом бусте (>100%)
+                if root.boost-enabled: Rectangle {
+                    x: vol-track.width * root.unity-frac - 0.75px;
+                    y: 11px;
+                    width: 1.5px;
+                    height: 8px;
+                    border-radius: 0.75px;
+                    background: root.boost-active ? Theme.danger : Theme.text-muted;
+                }
+
+                if vol-ta.has-hover || vol-ta.pressed: Rectangle {
+                    width: 12px;
+                    height: 12px;
+                    border-radius: 6px;
+                    background: root.boost-active ? Theme.danger : Theme.accent;
+                    y: 9px;
+                    x: max(0px, min(parent.width - self.width,
+                        parent.width * root.vol-frac - self.width / 2));
+                }
+
+                vol-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                            root.set-volume(min(1.0, max(0.0, self.mouse-x / max(1px, self.width))) * root.eff-vol-max);
+                        }
+                    }
+
+                    moved => {
+                        if (self.pressed) {
+                            root.set-volume(min(1.0, max(0.0, self.mouse-x / max(1px, self.width))) * root.eff-vol-max);
+                        }
+                    }
+
+                    scroll-event(ev) => {
+                        if (ev.delta-y > 0px) {
+                            root.user-activity();
+                            root.set-volume(min(root.eff-vol-max, root.volume + 5.0));
+                            return accept;
+                        } else if (ev.delta-y < 0px) {
+                            root.user-activity();
+                            root.set-volume(max(0.0, root.volume - 5.0));
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+
+        // Вертикальный разделитель: Громкость | Техстрока / Hi-Res
+        if root.show-quality-badge && root.has-quality-info: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 1px;
+                height: 26px;
+                background: Theme.border-subtle;
+            }
+        }
+
+        // Кликабельная техстрока тракта + официальная эмблема Hi-Res AUDIO строго на реальном Hi-Res
+        if root.show-quality-badge && root.has-quality-info: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: min(root.is-real-hires ? 204px : 164px, qual-row.preferred-width);
+                height: 40px;
+                border-radius: 7px;
+                background: root.signal-path-active
+                    ? Theme.surface-hover
+                    : (qual-ta.has-hover ? Theme.surface : transparent);
+                border-width: root.signal-path-active ? 1px : 0px;
+                border-color: Theme.accent;
+                animate background { duration: 100ms; }
+                clip: true;
+
+                qual-row := HorizontalLayout {
+                    padding-left: 7px;
+                    padding-right: 7px;
+                    spacing: 8px;
+                    alignment: center;
+
+                    // Официальная эмблема Hi-Res AUDIO (только lossless > 48 kHz или >= 24-bit)
+                    if root.is-real-hires: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Image {
+                            width: 32px;
+                            height: 32px;
+                            source: @image-url("../assets/hires_audio.png");
+                            image-fit: contain;
+                        }
+                    }
+
+                    // Двухстрочная чистая техстрока (широкое окно)
+                    if root.show-full-quality: VerticalLayout {
+                        horizontal-stretch: 0;
+                        max-width: 142px;
+                        alignment: center;
+                        spacing: 2px;
+
+                        Text {
+                            text: root.quality-primary-line;
+                            color: root.is-real-hires ? Theme.badge-gold-bg : Theme.text-primary;
+                            font-family: Theme.font-mono;
+                            font-size: 11px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+
+                        if root.quality-line2 != "": Text {
+                            text: root.quality-line2;
+                            color: Theme.text-muted;
+                            font-family: Theme.font-mono;
+                            font-size: 10.5px;
+                            font-weight: 400;
+                            overflow: elide;
+                        }
+                    }
+
+                    // Компактная техподпись без кирпича (среднее окно, не-Hi-Res)
+                    if !root.show-full-quality && !root.is-real-hires: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Text {
+                            text: root.quality-badge != "" ? root.quality-badge : root.quality-line1;
+                            color: Theme.text-primary;
+                            font-family: Theme.font-mono;
+                            font-size: 11px;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                qual-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => { root.toggle-signal-path(); }
+                }
+            }
+        }
+
+        // Вертикальный разделитель: Громкость/Качество | Панели и экран
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 1px;
+                height: 26px;
+                background: Theme.border-subtle;
+            }
+        }
+
+        // Панель управления (F7)
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            IconButton {
+                width: 36px;
+                height: 36px;
+                active: root.tracks-active;
+                clicked => { root.open-tracks(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.sliders;
+                    size: 19px;
+                    icon-color: root.tracks-active ? Theme.accent-fg : Theme.text-primary;
+                }
+            }
+        }
+
+        // Очередь со счётчиком
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 40px;
+                height: 36px;
+
+                IconButton {
+                    x: 0;
+                    y: 0;
+                    width: 36px;
+                    height: 36px;
+                    active: root.queue-active;
+                    clicked => { root.open-queue(); }
+
+                    PhIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.queue;
+                        size: 19px;
+                        icon-color: root.queue-active ? Theme.accent-fg : Theme.text-primary;
+                    }
+                }
+
+                if root.queue-count > 0: Rectangle {
+                    x: 20px;
+                    y: 0px;
+                    width: root.queue-count > 9 ? 20px : 17px;
+                    height: 17px;
+                    border-radius: 8.5px;
+                    background: Theme.accent;
+
+                    Text {
+                        text: root.queue-count > 99 ? "99" : "" + root.queue-count;
+                        color: Theme.accent-fg;
+                        font-family: Theme.font-mono;
+                        font-size: 9px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Фуллскрин
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            IconButton {
+                width: 36px;
+                height: 36px;
+                active: root.is-fullscreen;
+                clicked => { root.toggle-fullscreen(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: root.is-fullscreen ? Icons.fullscreen-out : Icons.fullscreen-in;
+                    size: 19px;
+                    icon-color: root.is-fullscreen ? Theme.accent-fg : Theme.text-primary;
+                }
+            }
+        }
+    }
+
+    // 3B. ПРАВАЯ ЗОНА (Мини-плеер: выезжающий ползунок громкости по наведению на динамик)
+    if root.is-mini: Rectangle {
+        x: parent.width / 2 + root.center-half;
+        y: root.overhang;
+        width: max(0px, parent.width / 2 - root.center-half);
+        height: root.bar-h;
+        background: transparent;
+
+        mini-vol-pill := Rectangle {
+            property <bool> expanded: wrap-ta.has-hover || mute-ta.has-hover || slider-ta.has-hover || slider-ta.pressed;
+
+            height: 36px;
+            width: self.expanded ? min(124px, max(38px, parent.width - 12px)) : 38px;
+            animate width {
+                duration: 150ms;
+                easing: ease-out;
+            }
+            x: max(0px, parent.width - self.width - 10px);
+            y: (parent.height - self.height) / 2;
+            border-radius: 18px;
+            background: self.expanded ? Theme.surface : transparent;
+            border-width: self.expanded ? 1px : 0px;
+            border-color: Theme.border-subtle;
+            clip: true;
+
+            wrap-ta := TouchArea {
+                changed mouse-x => { root.user-activity(); }
+                changed mouse-y => { root.user-activity(); }
+                scroll-event(ev) => {
+                    if (ev.delta-y > 0px) {
+                        root.user-activity();
+                        root.set-volume(min(root.eff-vol-max, root.volume + 5.0));
+                        return accept;
+                    } else if (ev.delta-y < 0px) {
+                        root.user-activity();
+                        root.set-volume(max(0.0, root.volume - 5.0));
+                        return accept;
+                    }
+                    reject
+                }
+            }
+
+            // Выезжающий ползунок громкости слева от кнопки динамика
+            Rectangle {
+                x: 10px;
+                y: 0;
+                width: max(0px, mini-vol-pill.width - 52px);
+                height: parent.height;
+                opacity: mini-vol-pill.expanded ? 1.0 : 0.0;
+                animate opacity { duration: 130ms; }
+                background: transparent;
+
+                Rectangle {
+                    y: (parent.height - 3.5px) / 2;
+                    width: 100%;
+                    height: 3.5px;
+                    border-radius: 2px;
+                    background: Theme.is-light ? #00000022 : #ffffff28;
+                    clip: true;
+
+                    if root.boost-enabled: Rectangle {
+                        x: parent.width * root.unity-frac;
+                        y: 0;
+                        width: max(0px, parent.width * (1.0 - root.unity-frac));
+                        height: parent.height;
+                        background: #e5484d40;
+                    }
+
+                    Rectangle {
+                        x: 0;
+                        y: 0;
+                        height: 100%;
+                        border-radius: 2px;
+                        background: root.is-muted ? Theme.text-muted : Theme.accent;
+                        width: parent.width * min(root.vol-frac, root.unity-frac);
+                    }
+
+                    if root.boost-active: Rectangle {
+                        x: parent.width * root.unity-frac;
+                        y: 0;
+                        height: 100%;
+                        background: Theme.danger;
+                        width: max(0px, parent.width * (root.vol-frac - root.unity-frac));
+                    }
+                }
+
+                Rectangle {
+                    width: 10px;
+                    height: 10px;
+                    border-radius: 5px;
+                    background: root.boost-active ? Theme.danger : Theme.accent;
+                    y: (parent.height - self.height) / 2;
+                    x: max(0px, min(parent.width - self.width,
+                        parent.width * root.vol-frac - self.width / 2));
+                }
+
+                slider-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                            root.set-volume(min(1.0, max(0.0, self.mouse-x / max(1px, self.width))) * root.eff-vol-max);
+                        }
+                    }
+                    moved => {
+                        if (self.pressed) {
+                            root.set-volume(min(1.0, max(0.0, self.mouse-x / max(1px, self.width))) * root.eff-vol-max);
+                        }
+                    }
+                    scroll-event(ev) => {
+                        if (ev.delta-y > 0px) {
+                            root.user-activity();
+                            root.set-volume(min(root.eff-vol-max, root.volume + 5.0));
+                            return accept;
+                        } else if (ev.delta-y < 0px) {
+                            root.user-activity();
+                            root.set-volume(max(0.0, root.volume - 5.0));
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+
+            // Динамик (клик = мьют, наведение = раскрывает ползунок, колесо = ±5%)
+            Rectangle {
+                x: parent.width - 36px;
+                y: 1px;
+                width: 34px;
+                height: 34px;
+                border-radius: 17px;
+                background: mute-ta.has-hover ? Theme.surface-hover : transparent;
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: (root.is-muted || root.volume <= 0.5)
+                        ? Icons.speaker-slash
+                        : (root.volume < 50.0 ? Icons.speaker-low : Icons.speaker-high);
+                    size: 19px;
+                    icon-color: root.is-muted
+                        ? Theme.danger
+                        : (root.boost-active ? Theme.danger : Theme.text-primary);
+                }
+
+                mute-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => { root.toggle-mute(); }
+                    scroll-event(ev) => {
+                        if (ev.delta-y > 0px) {
+                            root.user-activity();
+                            root.set-volume(min(root.eff-vol-max, root.volume + 5.0));
+                            return accept;
+                        } else if (ev.delta-y < 0px) {
+                            root.user-activity();
+                            root.set-volume(max(0.0, root.volume - 5.0));
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+    }
+
+    // 4A. ДВУХСЛОЙНЫЙ WAVEFORM SEEKBAR (клик/драг + колесо мыши ±5с)
+    if root.show-waveform: Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: root.overhang;
+        background: Theme.bg-bar;
+
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        wave-box := Rectangle {
+            x: 12px;
+            y: 3px;
+            width: parent.width - 24px;
+            height: parent.height - 6px;
+            background: transparent;
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: root.waveform-bg;
+                image-fit: fill;
+            }
+
+            Rectangle {
+                x: 0;
+                y: 0;
+                height: 100%;
+                width: parent.width * root.progress-frac;
+                clip: true;
+
+                Image {
+                    x: 0;
+                    y: 0;
+                    width: wave-box.width;
+                    height: wave-box.height;
+                    source: root.waveform-fg;
+                    image-fit: fill;
+                }
+            }
+
+            if root.duration > 0: Rectangle {
+                width: 2px;
+                height: parent.height;
+                y: 0;
+                x: max(0px, min(parent.width - self.width,
+                    parent.width * root.progress-frac - 1px));
+                background: Theme.accent;
+            }
+
+            if wave-ta.has-hover && !root.is-scrubbing: Rectangle {
+                width: 1px;
+                height: parent.height;
+                y: 0;
+                x: max(0px, min(parent.width - 1px, wave-ta.mouse-x));
+                background: Theme.is-light ? #00000044 : #ffffff55;
+            }
+
+            wave-ta := TouchArea {
+                mouse-cursor: pointer;
+                changed mouse-x => { root.user-activity(); }
+
+                pointer-event(ev) => {
+                    if (ev.button == PointerEventButton.left && root.duration > 0) {
+                        let target = min(1.0, max(0.0, self.mouse-x / max(1px, self.width))) * root.duration;
+                        if (ev.kind == PointerEventKind.down) {
+                            root.is-scrubbing = true;
+                            root.scrub-pos = target;
+                        } else if (ev.kind == PointerEventKind.up) {
+                            root.is-scrubbing = false;
+                            root.seek-to(target);
+                        } else if (ev.kind == PointerEventKind.cancel) {
+                            root.is-scrubbing = false;
+                        }
+                    }
+                }
+
+                moved => {
+                    if (self.pressed && root.duration > 0) {
+                        root.scrub-pos = min(1.0, max(0.0, self.mouse-x / max(1px, self.width))) * root.duration;
+                    }
+                }
+
+                scroll-event(ev) => {
+                    if (root.duration > 0) {
+                        if (ev.delta-y > 0px) {
+                            root.user-activity();
+                            root.seek-relative(5.0);
+                            return accept;
+                        } else if (ev.delta-y < 0px) {
+                            root.user-activity();
+                            root.seek-relative(-5.0);
+                            return accept;
+                        }
+                    }
+                    reject
+                }
+            }
+        }
+    }
+
+    // 4B. КЛАССИЧЕСКИЙ ТОНКИЙ ТАЙМЛАЙН ДЛЯ ВИДЕО (клик/драг + превью кадра + колесо ±5с)
+    if !root.show-waveform: Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: root.overhang + 7px;
+        background: transparent;
+
+        Rectangle {
+            property <length> track-h: seek-ta.has-hover || seek-ta.pressed ? 9px : 3.5px;
+            animate track-h {
+                duration: 110ms;
+                easing: ease-out;
+            }
+
+            x: 0;
+            y: root.overhang - self.track-h;
+            width: 100%;
+            height: self.track-h;
+            background: Theme.is-light ? #00000022 : #ffffff24;
+
+            Rectangle {
+                x: 0;
+                y: 0;
+                height: 100%;
+                background: Theme.accent;
+                width: parent.width * root.progress-frac;
+            }
+
+            // Метка позиции предпросмотра на треке
+            if root.show-preview-popup: Rectangle {
+                x: max(0px, min(parent.width - self.width, parent.width * root.preview-frac - 1px));
+                y: 0;
+                width: 2px;
+                height: parent.height;
+                background: Theme.is-light ? #000000aa : #ffffffcc;
+            }
+        }
+
+        if (seek-ta.has-hover || seek-ta.pressed) && root.duration > 0: Rectangle {
+            width: 14px;
+            height: 14px;
+            border-radius: 7px;
+            background: Theme.accent;
+            border-width: 2px;
+            border-color: Theme.bg-bar;
+            y: 0px;
+            x: max(0px, min(parent.width - self.width,
+                parent.width * root.progress-frac - self.width / 2));
+        }
+
+        seek-ta := TouchArea {
+            mouse-cursor: pointer;
+
+            changed has-hover => {
+                if (!self.has-hover && !root.is-scrubbing) {
+                    root.preview-active = false;
+                } else if (self.has-hover && root.duration > 0) {
+                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                    root.preview-frac = frac;
+                    root.preview-active = true;
+                    if (root.can-video-preview) {
+                        root.timeline-preview-request(frac * root.duration);
+                    }
+                }
+            }
+
+            changed mouse-x => {
+                root.user-activity();
+                if ((self.has-hover || root.is-scrubbing) && root.duration > 0) {
+                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                    root.preview-frac = frac;
+                    root.preview-active = true;
+                    if (root.can-video-preview) {
+                        root.timeline-preview-request(frac * root.duration);
+                    }
+                }
+            }
+
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && root.duration > 0) {
+                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                    let target = frac * root.duration;
+                    if (ev.kind == PointerEventKind.down) {
+                        root.is-scrubbing = true;
+                        root.scrub-pos = target;
+                        root.preview-frac = frac;
+                        root.preview-active = true;
+                        if (root.can-video-preview) {
+                            root.timeline-preview-request(target);
+                        }
+                    } else if (ev.kind == PointerEventKind.up) {
+                        root.is-scrubbing = false;
+                        root.preview-active = self.has-hover;
+                        root.seek-to(target);
+                    } else if (ev.kind == PointerEventKind.cancel) {
+                        root.is-scrubbing = false;
+                        root.preview-active = false;
+                    }
+                }
+            }
+
+            moved => {
+                if (self.pressed && root.duration > 0) {
+                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                    root.scrub-pos = frac * root.duration;
+                    root.preview-frac = frac;
+                    root.preview-active = true;
+                    if (root.can-video-preview) {
+                        root.timeline-preview-request(root.scrub-pos);
+                    }
+                }
+            }
+
+            scroll-event(ev) => {
+                if (root.duration > 0) {
+                    if (ev.delta-y > 0px) {
+                        root.user-activity();
+                        root.seek-relative(5.0);
+                        return accept;
+                    } else if (ev.delta-y < 0px) {
+                        root.user-activity();
+                        root.seek-relative(-5.0);
+                        return accept;
+                    }
+                }
+                reject
+            }
+        }
+    }
+
+    // 5. ВСПЛЫВАЮЩАЯ КАРТОЧКА ПРЕВЬЮ КАДРА И ТАЙМКОДА НАД ВИДЕО-ТАЙМЛАЙНОМ
+    if root.show-preview-popup: Rectangle {
+        property <float> frame-aspect: root.show-preview-image
+            ? max(0.45, min(2.6, (root.scrub-preview-frame.width * 1.0) / max(1.0, root.scrub-preview-frame.height * 1.0)))
+            : (16.0 / 9.0);
+        property <length> max-img-w: min(240px * Theme.ui-scale, max(120px, root.width - 32px));
+        property <length> max-img-h: 152px * Theme.ui-scale;
+        property <length> img-w: (self.frame-aspect >= self.max-img-w / max(1px, self.max-img-h))
+            ? self.max-img-w
+            : self.max-img-h * self.frame-aspect;
+        property <length> img-h: self.img-w / self.frame-aspect;
+
+        width: root.show-preview-image
+            ? (self.img-w + 8px)
+            : (prev-time-t.preferred-width + 20px);
+        height: root.show-preview-image
+            ? (self.img-h + 8px)
+            : (26px * Theme.ui-scale);
+        x: max(12px, min(root.width - self.width - 12px, root.width * root.preview-frac - self.width / 2));
+        y: -self.height - 8px;
+        border-radius: root.show-preview-image ? 9px : 7px;
+        background: Theme.bg-bar;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+        clip: true;
+
+        if root.show-preview-image: Rectangle {
+            x: 4px;
+            y: 4px;
+            width: parent.width - 8px;
+            height: parent.height - 8px;
+            border-radius: 6px;
+            clip: true;
+            background: #0d0e12;
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: root.scrub-preview-frame;
+                image-fit: cover;
+            }
+        }
+
+        // Капсула таймкода (поверх нижней кромки кадра или по центру компактной пилюли)
+        Rectangle {
+            width: prev-time-t.preferred-width + 14px;
+            height: 20px * Theme.ui-scale;
+            x: (parent.width - self.width) / 2;
+            y: root.show-preview-image
+                ? (parent.height - self.height - 8px)
+                : ((parent.height - self.height) / 2);
+            border-radius: 5px;
+            background: root.show-preview-image ? #000000cc : transparent;
+
+            prev-time-t := Text {
+                text: root.preview-time-text;
+                color: root.show-preview-image ? #ffffff : Theme.text-primary;
+                font-family: Theme.font-mono;
+                font-size: 11.5px * Theme.ui-scale;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // 6. НЕБЛОКИРУЮЩАЯ СТЕКЛЯННАЯ КАРТОЧКА МЕНЮ ПИЛЮЛИ ПЛАГИНА (видео сзади не замирает)
+                if !root.is-mini && PluginsState.pill-visible && PluginsState.pill-menu-open && PluginsState.pill-menu-items.length > 0: Rectangle {
+        width: min(300px * Theme.ui-scale, max(220px, root.width - 24px));
+        height: pill-menu-col.preferred-height;
+        x: max(12px, min(root.width - self.width - 12px, parent.width / 2 - root.center-half - self.width - 12px));
+        y: -self.height - 8px;
+        border-radius: 10px;
+        background: Theme.bg-bar;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+        clip: true;
+
+        TouchArea {
+            changed mouse-x => { root.user-activity(); }
+            changed mouse-y => { root.user-activity(); }
+            clicked => {
+                if (PluginsState.pill-menu-open) {
+                    PluginsState.pill-menu-open = false;
+                }
+            }
+        }
+
+        pill-menu-col := VerticalLayout {
+            padding: 6px;
+            spacing: 2px;
+
+            for item in PluginsState.pill-menu-items: Rectangle {
+                height: item.separator ? 7px : 28px * Theme.ui-scale;
+                border-radius: 6px;
+                background: (!item.separator && item.enabled && mi-ta.has-hover)
+                    ? Theme.surface-hover
+                    : transparent;
+                animate background { duration: 90ms; }
+
+                if item.separator: Rectangle {
+                    x: 4px;
+                    y: 3px;
+                    width: parent.width - 8px;
+                    height: 1px;
+                    background: Theme.border-subtle;
+                }
+
+                if !item.separator: HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 7px;
+
+                    if item.checked: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PhIcon {
+                            glyph: Icons.check;
+                            size: 13px * Theme.ui-scale;
+                            icon-color: Theme.accent;
+                        }
+                    }
+
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: item.label;
+                        color: item.enabled ? Theme.text-primary : Theme.text-muted;
+                        font-size: (item.enabled ? 12px : 11px) * Theme.ui-scale;
+                        font-weight: item.enabled ? 600 : 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                mi-ta := TouchArea {
+                    enabled: !item.separator && item.enabled;
+                    mouse-cursor: self.enabled ? pointer : default;
+                    changed mouse-x => { root.user-activity(); }
+                    clicked => {
+                        root.user-activity();
+                        PluginsState.pill-menu-invoke(item.index);
+                    }
+                }
+            }
+        }
+    }
+}

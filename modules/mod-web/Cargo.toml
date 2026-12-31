@@ -1,0 +1,35 @@
+[package]
+name = "mod-web"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+opvs-core = { path = "../../crates/opvs-core" }
+opvs-shield-proxy = { path = "../../crates/opvs-shield-proxy" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+tracing.workspace = true
+rand_core.workspace = true
+http = "1"
+url = "2"
+base64 = "0.22"
+adblock = { version = "0.13", default-features = false, features = [
+    "embedded-domain-resolver",
+    "full-regex-handling",
+    "css-validation",
+] }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+windows-numerics = "0.3"
+windows = { version = "0.62", features = [
+    "UI_Composition",
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_UI_WindowsAndMessaging",
+] }

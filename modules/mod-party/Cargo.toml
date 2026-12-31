@@ -1,0 +1,19 @@
+[package]
+name = "mod-party"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+opvs-core = { path = "../../crates/opvs-core" }
+anyhow.workspace = true
+bytes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+base64.workspace = true
+rand_core.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+reqwest.workspace = true
+futures-util.workspace = true
+webrtc.workspace = true

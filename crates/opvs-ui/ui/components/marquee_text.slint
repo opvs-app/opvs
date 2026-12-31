@@ -1,0 +1,88 @@
+import { Theme } from "../themes/default.slint";
+
+/// Бесшовная бегущая строка по кругу (пауза на старте -> плавный сдвиг влево с копией).
+/// При `preferred-width <= width` или `active == false` не вызывает `animation-tick()` (0 лишних перерисовок).
+export component MarqueeText inherits Rectangle {
+    in property <string> text: "";
+    in property <color> text-color: Theme.text-primary;
+    in property <length> font-size: 14px;
+    in property <int> font-weight: 400;
+    in property <string> font-family: Theme.font-ui;
+    in property <TextHorizontalAlignment> idle-alignment: left;
+    in property <bool> active: true;
+    in property <length> gap: 48px;
+    in property <float> speed-px-per-sec: 36.0;
+    in property <float> pause-sec: 2.2;
+
+    property <length> text-w: measure-t.preferred-width;
+    property <bool> overflows: root.width > 0px && root.text-w > root.width + 1px;
+    property <bool> should-scroll: root.active && root.overflows;
+
+    property <float> epoch-sec: 0.0;
+    property <length> loop-dist: root.text-w + root.gap;
+    property <float> scroll-sec: max(0.1, (root.loop-dist / 1px) / max(1.0, root.speed-px-per-sec));
+    property <float> cycle-sec: root.pause-sec + root.scroll-sec;
+
+    property <float> elapsed: root.should-scroll
+        ? max(0.0, (animation-tick() / 1s) - root.epoch-sec)
+        : 0.0;
+    property <float> phase: root.should-scroll
+        ? Math.mod(root.elapsed, root.cycle-sec)
+        : 0.0;
+    property <float> move-t: root.phase > root.pause-sec
+        ? ((root.phase - root.pause-sec) / root.scroll-sec)
+        : 0.0;
+    property <length> offset-x: root.should-scroll ? (-root.loop-dist * root.move-t) : 0px;
+
+    changed text => {
+        if (root.should-scroll) {
+            root.epoch-sec = animation-tick() / 1s;
+        }
+    }
+
+    changed should-scroll => {
+        if (root.should-scroll) {
+            root.epoch-sec = animation-tick() / 1s;
+        }
+    }
+
+    min-width: 0px;
+    preferred-width: 0px;
+    height: measure-t.preferred-height;
+    background: transparent;
+    clip: true;
+
+    // Невидимый измеритель (без зависимости от should-scroll/overflow -> нет binding loop)
+    measure-t := Text {
+        visible: false;
+        text: root.text;
+        font-family: root.font-family;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+    }
+
+    Text {
+        x: root.offset-x;
+        y: 0px;
+        width: root.should-scroll ? root.text-w : parent.width;
+        text: root.text;
+        color: root.text-color;
+        font-family: root.font-family;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        horizontal-alignment: root.should-scroll ? left : root.idle-alignment;
+        overflow: root.should-scroll ? clip : elide;
+    }
+
+    if root.should-scroll: Text {
+        x: root.offset-x + root.loop-dist;
+        y: 0px;
+        width: root.text-w;
+        text: root.text;
+        color: root.text-color;
+        font-family: root.font-family;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        horizontal-alignment: left;
+    }
+}

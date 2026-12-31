@@ -1,0 +1,2781 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { OpvsScrollView } from "scroll_view.slint";
+import { OpvsTextInput } from "text_input.slint";
+import { TrackItem, ChapterItem } from "right_panel.slint";
+
+export struct AudioDeviceItem {
+    name: string,
+    label: string,
+    selected: bool,
+}
+
+export struct AutoEqItem {
+    name: string,
+    active: bool,
+}
+
+export struct AutoEqCatalogItem {
+    name: string,
+    source: string,
+    rel-path: string,
+    saved: bool,
+    downloading: bool,
+}
+
+export global ControlState {
+    in-out property <int> active-tab: 0; // 0=Audio, 1=Video, 2=Subs, 3=Playback
+    in-out property <bool> is-detached: false;
+    in-out property <bool> is-pinned: true;
+    in-out property <float> opacity-pct: 94.0;
+
+    // Спойлеры-аккордеоны всех 4 вкладок (сохраняются в opvs_config.json)
+    in-out property <bool> sp-audio-main: true;
+    in-out property <bool> sp-audio-fx: false;
+    in-out property <bool> sp-audio-eq: false;
+    in-out property <bool> sp-audio-autoeq: false;
+    in-out property <bool> sp-audio-device: false;
+
+    in-out property <bool> sp-video-color: true;
+    in-out property <bool> sp-video-frame: false;
+    in-out property <bool> sp-video-hdr: false;
+    in-out property <bool> sp-video-p2p: false;
+
+    in-out property <bool> sp-sub-tracks: true;
+    in-out property <bool> sp-sub-style: false;
+    in-out property <bool> sp-sub-sync: false;
+
+    in-out property <bool> sp-play-speed: true;
+    in-out property <bool> sp-play-ab: false;
+    in-out property <bool> sp-play-chapters: false;
+
+    in-out property <[TrackItem]> audio-tracks: [];
+    in-out property <[TrackItem]> sub-tracks: [];
+    in-out property <[ChapterItem]> chapters: [];
+
+    // Аудио и Hi-Fi тракт
+    in-out property <float> volume: 80.0;
+    in-out property <float> volume-max: 100.0;
+    callback set-volume-max(float);
+    in-out property <bool> audio-norm: false;
+    in-out property <bool> wasapi-exclusive: false;
+    in-out property <bool> gapless-enabled: true;
+    in-out property <bool> soxr-enabled: true;
+    in-out property <bool> audio-dither: true;
+    in-out property <bool> auto-device-profile: true;
+    in-out property <string> replaygain-mode: "no";
+    in-out property <string> active-autoeq: "";
+    in-out property <[AutoEqItem]> autoeq-profiles: [];
+    in-out property <bool> autoeq-catalog-open: false;
+    in-out property <bool> autoeq-catalog-busy: false;
+    in-out property <int> autoeq-catalog-count: 0;
+    in-out property <string> autoeq-catalog-query: "";
+    in-out property <string> autoeq-catalog-status: "";
+    in-out property <[AutoEqCatalogItem]> autoeq-catalog-results: [];
+    in-out property <bool> eq-auto-preamp: false;
+    in-out property <bool> eq-bypass: false;
+    in-out property <string> eq-preset: "flat";
+    in-out property <float> eq0: 0.0;
+    in-out property <float> eq1: 0.0;
+    in-out property <float> eq2: 0.0;
+    in-out property <float> eq3: 0.0;
+    in-out property <float> eq4: 0.0;
+    in-out property <float> eq5: 0.0;
+    in-out property <float> eq6: 0.0;
+    in-out property <float> eq7: 0.0;
+    in-out property <float> eq8: 0.0;
+    in-out property <float> eq9: 0.0;
+    in-out property <float> eq10: 0.0;
+    in-out property <float> eq11: 0.0;
+    in-out property <float> eq12: 0.0;
+    in-out property <float> eq13: 0.0;
+    in-out property <float> eq14: 0.0;
+    in-out property <[AudioDeviceItem]> audio-devices: [];
+
+    // Видео и P2P-раздача
+    in-out property <string> p2p-quality: "1080p";
+    in-out property <float> brightness: 0.0;
+    in-out property <float> contrast: 0.0;
+    in-out property <float> gamma: 0.0;
+    in-out property <float> saturation: 0.0;
+    in-out property <string> aspect-mode: "auto";
+    in-out property <float> video-zoom: 0.0;
+    in-out property <string> hdr-mode: "auto";
+
+    // Субтитры
+    in-out property <bool> sub-visible: true;
+    in-out property <float> sub-scale: 1.0;
+    in-out property <float> sub-pos: 100.0;
+    in-out property <float> sub-margin-x: 25.0;
+    in-out property <float> sub-outline-pct: 65.0;
+    in-out property <float> sub-bg-pct: 0.0;
+    in-out property <float> sub-delay: 0.0;
+
+    // Просмотр
+    in-out property <float> playback-speed: 1.0;
+    in-out property <string> ab-status: "A: —  |  B: —";
+
+    callback toggle-spoiler(string);
+    callback toggle-detach();
+    callback toggle-pinned();
+    callback close-panel();
+    callback set-opacity(float);
+    callback set-volume(float);
+    callback select-audio-track(int);
+    callback toggle-audio-norm();
+    callback toggle-wasapi-exclusive();
+    callback toggle-gapless();
+    callback toggle-soxr();
+    callback toggle-audio-dither();
+    callback toggle-auto-device-profile();
+    callback set-replaygain(string);
+    callback import-autoeq();
+    callback select-autoeq(string);
+    callback delete-autoeq(string);
+    callback toggle-autoeq-catalog();
+    callback refresh-autoeq-catalog();
+    callback search-autoeq-catalog(string);
+    callback download-autoeq-entry(string);
+    callback set-eq-band(int, float);
+    callback commit-eq-band(int, float);
+    callback toggle-eq-auto-preamp();
+    callback toggle-eq-bypass();
+    callback apply-eq-preset(string);
+    callback refresh-audio-devices();
+    callback select-audio-device(string);
+    callback set-p2p-quality(string);
+    callback apply-video-eq(int, int, int, int);
+    callback reset-video-eq();
+    callback set-aspect(string);
+    callback set-zoom(float);
+    callback set-hdr-mode(string);
+    callback toggle-sub-visible();
+    callback select-sub-track(int);
+    callback load-external-sub();
+    callback apply-sub-style(float, int, int, float);
+    callback apply-sub-appearance(int, int);
+    callback reset-sub-style();
+    callback set-speed(float);
+    callback frame-step(bool);
+    callback set-ab-point(bool);
+    callback clear-ab-loop();
+    callback skip-opening();
+    callback jump-to-chapter(int);
+}
+
+component CtrlSegTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    min-width: 0px;
+    border-radius: 7px;
+    background: root.active
+        ? Theme.accent
+        : (ta.has-hover ? Theme.glass-control : Theme.glass-control.with-alpha(0.0));
+    clip: true;
+    animate background { duration: 120ms; }
+
+    Text {
+        x: 4px;
+        width: max(0px, parent.width - 8px);
+        height: 100%;
+        text: root.label;
+        color: root.active ? Theme.accent-fg : (ta.has-hover ? Theme.text-primary : Theme.text-muted);
+        font-size: 11.5px;
+        font-weight: root.active ? 700 : 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component CtrlBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> danger: false;
+    callback clicked();
+
+    min-width: 0px;
+    height: 30px;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover
+        ? (root.danger ? Theme.danger : (root.active ? Theme.accent-hover : Theme.glass-control-hover))
+        : (root.active ? Theme.accent : Theme.glass-control);
+    border-width: 1px;
+    border-color: root.active || (ta.has-hover && root.danger) ? transparent : Theme.glass-hairline;
+    clip: true;
+    animate background { duration: 110ms; }
+
+    Text {
+        x: 6px;
+        width: max(0px, parent.width - 12px);
+        height: 100%;
+        text: root.label;
+        color: ta.has-hover && root.danger
+            ? #ffffff
+            : (root.active ? Theme.accent-fg : Theme.text-primary);
+        font-size: 11.5px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component CtrlSectionHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> glyph;
+    in property <string> badge: "";
+    in property <bool> expanded: false;
+    callback toggled();
+
+    height: 40px;
+    background: hdr-ta.has-hover ? Theme.glass-card-hover : Theme.glass-card-hover.with-alpha(0.0);
+    animate background { duration: 110ms; }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 9px;
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: root.glyph;
+                size: 16px;
+                filled: root.expanded;
+                icon-color: root.expanded ? Theme.accent : Theme.text-muted;
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.title;
+            color: Theme.text-primary;
+            font-size: 12.5px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.badge != "": VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 20px;
+                border-radius: 6px;
+                background: root.expanded ? Theme.accent : Theme.glass-well;
+                border-width: 1px;
+                border-color: root.expanded ? transparent : Theme.glass-hairline;
+
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+
+                    Text {
+                        text: root.badge;
+                        color: root.expanded ? Theme.accent-fg : Theme.text-muted;
+                        font-family: Theme.font-mono;
+                        font-size: 10.5px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: root.expanded ? Icons.caret-up : Icons.caret-down;
+                size: 12px;
+                icon-color: root.expanded ? Theme.accent : Theme.text-muted;
+            }
+        }
+    }
+
+    hdr-ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+component CtrlSlider inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value-text;
+    in property <float> min-val: 0.0;
+    in property <float> max-val: 100.0;
+    in property <bool> has-default: false;
+    in property <float> default-val: 0.0;
+    in-out property <float> value: 0.0;
+    callback changed-val(float);
+
+    spacing: 4px;
+
+    HorizontalLayout {
+        spacing: 6px;
+
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.label;
+            color: Theme.text-primary;
+            font-size: 12px;
+            font-weight: 600;
+            overflow: elide;
+        }
+
+        Text {
+            horizontal-stretch: 0;
+            text: root.value-text;
+            color: Theme.accent;
+            font-family: Theme.font-mono;
+            font-size: 11.5px;
+            font-weight: 700;
+        }
+    }
+
+    Rectangle {
+        height: 22px;
+        background: transparent;
+
+        Rectangle {
+            y: 9px;
+            width: 100%;
+            height: 4px;
+            border-radius: 2px;
+            background: Theme.glass-control-hover;
+
+            Rectangle {
+                x: 0;
+                y: 0;
+                height: 100%;
+                border-radius: 2px;
+                background: Theme.accent;
+                width: parent.width * min(1.0, max(0.0,
+                    (root.value - root.min-val) / max(0.0001, root.max-val - root.min-val)));
+            }
+        }
+
+        Rectangle {
+            width: sl-ta.has-hover || sl-ta.pressed ? 15px : 13px;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: #ffffff;
+            border-width: 1px;
+            border-color: sl-ta.pressed ? Theme.accent : (Theme.is-light ? #00000038 : #00000055);
+            y: (parent.height - self.height) / 2;
+            x: max(0px, min(parent.width - self.width,
+                parent.width * min(1.0, max(0.0,
+                    (root.value - root.min-val) / max(0.0001, root.max-val - root.min-val))) - self.width / 2));
+            animate width { duration: 90ms; }
+            animate height { duration: 90ms; }
+        }
+
+        sl-ta := TouchArea {
+            mouse-cursor: pointer;
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                    let v = root.min-val + frac * (root.max-val - root.min-val);
+                    root.value = v;
+                    root.changed-val(v);
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                    let v = root.min-val + frac * (root.max-val - root.min-val);
+                    root.value = v;
+                    root.changed-val(v);
+                }
+            }
+            double-clicked => {
+                if (root.has-default) {
+                    root.value = root.default-val;
+                    root.changed-val(root.default-val);
+                }
+            }
+        }
+    }
+}
+
+component EqBar inherits VerticalLayout {
+    in property <string> freq;
+    in-out property <float> db: 0.0; // -12..+12
+    callback changed-db(float);
+    callback committed-db(float);
+
+    property <float> snapped-db: Math.round(root.db * 2.0) / 2.0;
+    property <float> abs-db: Math.abs(root.snapped-db);
+    property <int> whole-db: Math.floor(root.abs-db);
+    property <bool> has-half: (root.abs-db - root.whole-db * 1.0) >= 0.25;
+    property <float> norm-pos: min(1.0, max(0.0, (12.0 - root.db) / 24.0));
+
+    horizontal-stretch: 1;
+    min-width: 26px;
+    spacing: 4px;
+
+    Text {
+        text: (root.snapped-db > 0.05 ? "+" : (root.snapped-db < -0.05 ? "-" : ""))
+            + root.whole-db
+            + (root.has-half ? ".5" : "");
+        color: root.snapped-db > 0.05 || root.snapped-db < -0.05 ? Theme.accent : Theme.text-muted;
+        font-family: Theme.font-mono;
+        font-size: 8.5px;
+        font-weight: 700;
+        horizontal-alignment: center;
+    }
+
+    track := Rectangle {
+        height: 102px;
+        background: transparent;
+
+        property <length> knob-w: 12px;
+        property <length> knob-h: 10px;
+        property <length> travel-h: max(1px, self.height - 8px - self.knob-h);
+        property <length> knob-cx: self.width / 2;
+        property <length> knob-cy: 4px + self.knob-h / 2 + self.travel-h * root.norm-pos;
+
+        Rectangle {
+            x: (parent.width - self.width) / 2;
+            y: 4px;
+            width: 4px;
+            height: parent.height - 8px;
+            border-radius: 2px;
+            background: Theme.glass-control-hover;
+
+            Rectangle {
+                x: 0;
+                y: parent.height * min(0.5, root.norm-pos);
+                width: parent.width;
+                height: parent.height * Math.abs(root.norm-pos - 0.5);
+                border-radius: 2px;
+                background: Theme.accent;
+            }
+
+            Rectangle {
+                x: -3px;
+                y: parent.height / 2;
+                width: 10px;
+                height: 1px;
+                background: Theme.glass-hairline;
+            }
+        }
+
+        Rectangle {
+            width: ta.dragging || ta.on-knob ? 13px : track.knob-w;
+            height: ta.dragging || ta.on-knob ? 11px : track.knob-h;
+            border-radius: self.height / 2;
+            background: #ffffff;
+            border-width: ta.dragging || root.abs-db > 0.05 ? 1.5px : 1px;
+            border-color: ta.dragging || root.abs-db > 0.05
+                ? Theme.accent
+                : (Theme.is-light ? #00000038 : #00000055);
+            x: track.knob-cx - self.width / 2;
+            y: track.knob-cy - self.height / 2;
+            animate width { duration: 90ms; }
+            animate height { duration: 90ms; }
+        }
+
+        ta := TouchArea {
+            property <bool> dragging: false;
+            property <bool> dirty: false;
+            property <length> grab-offset: 0px;
+            property <bool> on-knob: self.has-hover
+                && Math.abs((self.mouse-x - track.knob-cx) / 1px) <= 8.0
+                && Math.abs((self.mouse-y - track.knob-cy) / 1px) <= 7.0;
+
+            mouse-cursor: self.dragging || self.on-knob ? pointer : default;
+
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    let hit = Math.abs((self.mouse-x - track.knob-cx) / 1px) <= 8.0
+                        && Math.abs((self.mouse-y - track.knob-cy) / 1px) <= 7.0;
+                    if (hit) {
+                        self.dragging = true;
+                        self.dirty = false;
+                        self.grab-offset = self.mouse-y - track.knob-cy;
+                    } else {
+                        self.dragging = false;
+                        self.dirty = false;
+                    }
+                } else if ((ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up)
+                    || ev.kind == PointerEventKind.cancel) {
+                    if (self.dragging) {
+                        self.dragging = false;
+                        if (self.dirty) {
+                            self.dirty = false;
+                            root.committed-db(root.db);
+                        }
+                    }
+                }
+            }
+
+            moved => {
+                if (self.pressed && self.dragging) {
+                    let target-cy = self.mouse-y - self.grab-offset;
+                    let frac = min(1.0, max(0.0, (target-cy - 4px - track.knob-h / 2) / track.travel-h));
+                    let v = Math.round((12.0 - frac * 24.0) * 2.0) / 2.0;
+                    if (Math.abs(v - root.db) >= 0.01) {
+                        root.db = v;
+                        self.dirty = true;
+                        root.changed-db(v);
+                    }
+                }
+            }
+
+            double-clicked => {
+                let hit = Math.abs((self.mouse-x - track.knob-cx) / 1px) <= 8.0
+                    && Math.abs((self.mouse-y - track.knob-cy) / 1px) <= 7.0;
+                if (hit) {
+                    self.dragging = false;
+                    self.dirty = false;
+                    root.db = 0.0;
+                    root.changed-db(0.0);
+                    root.committed-db(0.0);
+                }
+            }
+        }
+    }
+
+    Text {
+        text: root.freq;
+        color: Theme.text-muted;
+        font-family: Theme.font-mono;
+        font-size: 8.5px;
+        horizontal-alignment: center;
+    }
+}
+
+/// Единая стеклянная панель управления — работает и как выдвижная шторка, и как откреплённое окно.
+export component ControlPanelContent inherits Rectangle {
+    in property <bool> floating: false;
+    callback start-window-drag();
+    callback user-activity();
+
+    background: root.floating ? Theme.bg-bar : Theme.bg-glass;
+    backdrop-blur: root.floating ? 0px : Theme.glass-blur;
+    border-radius: root.floating ? 0px : Theme.radius-lg;
+    border-width: 1px;
+    border-color: root.floating ? Theme.border-subtle : Theme.glass-rim;
+    clip: true;
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.55;
+    }
+
+    if !root.floating: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 44px;
+        background: @linear-gradient(180deg, Theme.glass-sheen-top 0%, transparent 100%);
+    }
+
+    TouchArea {
+        changed mouse-x => { root.user-activity(); }
+        changed mouse-y => { root.user-activity(); }
+    }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        // Шапка (в плавающем режиме таскается + двойной клик возвращает в шторку)
+        Rectangle {
+            vertical-stretch: 0;
+            height: 32px;
+            background: transparent;
+
+            if root.floating: TouchArea {
+                width: 100%;
+                height: 100%;
+                property <length> sx;
+                property <length> sy;
+                property <bool> drag-started: false;
+
+                pointer-event(ev) => {
+                    if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                        self.sx = self.mouse-x;
+                        self.sy = self.mouse-y;
+                        self.drag-started = false;
+                    } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                        self.drag-started = false;
+                    }
+                }
+                moved => {
+                    if (self.pressed && !self.drag-started) {
+                        if (Math.abs((self.mouse-x - self.sx) / 1px) >= 6.0
+                            || Math.abs((self.mouse-y - self.sy) / 1px) >= 6.0) {
+                            self.drag-started = true;
+                            root.start-window-drag();
+                        }
+                    }
+                }
+                double-clicked => {
+                    ControlState.toggle-detach();
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 7px;
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    PhIcon {
+                        glyph: Icons.sliders;
+                        size: 18px;
+                        icon-color: Theme.accent;
+                    }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: Tr.ctrl-title;
+                    color: Theme.text-primary;
+                    font-size: 14.5px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                // Компактный ползунок прозрачности в шапке (только в откреплённом окне)
+                if root.floating: VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 68px;
+                        height: 22px;
+                        background: transparent;
+
+                        Rectangle {
+                            y: (parent.height - self.height) / 2;
+                            width: 100%;
+                            height: 3px;
+                            border-radius: 1.5px;
+                            background: Theme.glass-control-hover;
+
+                            Rectangle {
+                                x: 0;
+                                y: 0;
+                                height: 100%;
+                                border-radius: 1.5px;
+                                background: Theme.accent;
+                                width: parent.width * min(1.0, max(0.0, (ControlState.opacity-pct - 25.0) / 75.0));
+                            }
+                        }
+
+                        Rectangle {
+                            width: 12px;
+                            height: 12px;
+                            border-radius: 6px;
+                            background: #ffffff;
+                            border-width: 1px;
+                            border-color: #00000044;
+                            y: (parent.height - self.height) / 2;
+                            x: max(0px, min(parent.width - self.width,
+                                parent.width * min(1.0, max(0.0, (ControlState.opacity-pct - 25.0) / 75.0)) - self.width / 2));
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            pointer-event(ev) => {
+                                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                                    let v = 25.0 + frac * 75.0;
+                                    ControlState.opacity-pct = v;
+                                    ControlState.set-opacity(v);
+                                }
+                            }
+                            moved => {
+                                if (self.pressed) {
+                                    let frac = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                                    let v = 25.0 + frac * 75.0;
+                                    ControlState.opacity-pct = v;
+                                    ControlState.set-opacity(v);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Открепить в отдельное окно / Прикрепить обратно в шторку
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 7px;
+                        background: root.floating
+                            ? Theme.accent
+                            : (det-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control);
+
+                        PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Icons.pip;
+                            size: 15px;
+                            filled: root.floating;
+                            icon-color: root.floating ? Theme.accent-fg : Theme.text-primary;
+                        }
+
+                        det-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { ControlState.toggle-detach(); }
+                        }
+                    }
+                }
+
+                // Булавка (только в откреплённом окне)
+                if root.floating: VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 7px;
+                        background: ControlState.is-pinned
+                            ? Theme.accent
+                            : (pin-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control);
+
+                        PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Icons.pin;
+                            size: 15px;
+                            filled: ControlState.is-pinned;
+                            icon-color: ControlState.is-pinned ? Theme.accent-fg : Theme.text-primary;
+                        }
+
+                        pin-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { ControlState.toggle-pinned(); }
+                        }
+                    }
+                }
+
+                // Закрыть
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 28px;
+                        height: 28px;
+                        border-radius: 7px;
+                        background: cls-ta.has-hover
+                            ? (root.floating ? Theme.danger : Theme.glass-control-hover)
+                            : transparent;
+
+                        PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Icons.close;
+                            size: 15px;
+                            icon-color: cls-ta.has-hover && root.floating ? #ffffff : Theme.text-muted;
+                        }
+
+                        cls-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { ControlState.close-panel(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Единый macOS Segmented Control для 4 вкладок
+        Rectangle {
+            vertical-stretch: 0;
+            height: 34px;
+            border-radius: 10px;
+            background: Theme.glass-well;
+            border-width: 1px;
+            border-color: Theme.glass-hairline;
+
+            HorizontalLayout {
+                padding: 3px;
+                spacing: 3px;
+
+                CtrlSegTab {
+                    horizontal-stretch: 1;
+                    label: Tr.ctrl-audio;
+                    active: ControlState.active-tab == 0;
+                    clicked => {
+                        ControlState.active-tab = 0;
+                        ControlState.refresh-audio-devices();
+                    }
+                }
+
+                CtrlSegTab {
+                    horizontal-stretch: 1;
+                    label: Tr.ctrl-video;
+                    active: ControlState.active-tab == 1;
+                    clicked => { ControlState.active-tab = 1; }
+                }
+
+                CtrlSegTab {
+                    horizontal-stretch: 1;
+                    label: Tr.ctrl-subs;
+                    active: ControlState.active-tab == 2;
+                    clicked => { ControlState.active-tab = 2; }
+                }
+
+                CtrlSegTab {
+                    horizontal-stretch: 1;
+                    label: Tr.ctrl-play;
+                    active: ControlState.active-tab == 3;
+                    clicked => { ControlState.active-tab = 3; }
+                }
+            }
+        }
+
+        // Тело вкладок с цельными стеклянными карточками (строгий условный монтаж)
+        OpvsScrollView {
+            vertical-stretch: 1;
+            user-activity => { root.user-activity(); }
+
+            VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+
+                // 0. АУДИО И HI-FI ТРАКТ
+                if ControlState.active-tab == 0: VerticalLayout {
+                    spacing: 8px;
+
+                    // 0.1. Озвучка и громкость
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-audio-main ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-audio-main ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-audio-main;
+                                glyph: Icons.music;
+                                badge: Math.round(ControlState.volume) + "%";
+                                expanded: ControlState.sp-audio-main;
+                                toggled => { ControlState.toggle-spoiler("audio_main"); }
+                            }
+
+                            if ControlState.sp-audio-main: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-audio-main: VerticalLayout {
+                                padding: 11px;
+                                spacing: 8px;
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-volume;
+                                    value-text: Math.round(ControlState.volume) + "%";
+                                    min-val: 0.0;
+                                    max-val: max(50.0, ControlState.volume-max);
+                                    value <=> ControlState.volume;
+                                    changed-val(v) => { ControlState.set-volume(v); }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-volume-limit;
+                                    value-text: Math.round(ControlState.volume-max) + "%";
+                                    min-val: 50.0;
+                                    max-val: 130.0;
+                                    has-default: true;
+                                    default-val: 100.0;
+                                    value <=> ControlState.volume-max;
+                                    changed-val(v) => {
+                                        let rounded = Math.round(v) * 1.0;
+                                        ControlState.volume-max = rounded;
+                                        ControlState.set-volume-max(rounded);
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 25px;
+                                    spacing: 4px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 25px;
+                                        label: "80%";
+                                        active: Math.round(ControlState.volume-max) == 80;
+                                        clicked => { ControlState.volume-max = 80.0; ControlState.set-volume-max(80.0); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 25px;
+                                        label: "100%";
+                                        active: Math.round(ControlState.volume-max) == 100;
+                                        clicked => { ControlState.volume-max = 100.0; ControlState.set-volume-max(100.0); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 25px;
+                                        label: "120%";
+                                        active: Math.round(ControlState.volume-max) == 120;
+                                        clicked => { ControlState.volume-max = 120.0; ControlState.set-volume-max(120.0); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 25px;
+                                        label: "130%";
+                                        active: Math.round(ControlState.volume-max) == 130;
+                                        clicked => { ControlState.volume-max = 130.0; ControlState.set-volume-max(130.0); }
+                                    }
+                                }
+
+                                Rectangle {
+                                    height: 1px;
+                                    background: Theme.glass-hairline;
+                                }
+
+                                Text {
+                                    text: Tr.audio-tracks;
+                                    color: Theme.text-muted;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                }
+
+                                if ControlState.audio-tracks.length == 0: Text {
+                                    text: Tr.no-audio-tracks;
+                                    color: Theme.text-muted;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                }
+
+                                for track in ControlState.audio-tracks: Rectangle {
+                                    height: 30px;
+                                    border-radius: 7px;
+                                    background: track.selected ? Theme.accent : (at-ta.has-hover ? Theme.glass-control-hover : Theme.glass-well);
+                                    border-width: 1px;
+                                    border-color: track.selected ? transparent : Theme.glass-hairline;
+                                    clip: true;
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+
+                                        Text {
+                                            min-width: 0px;
+                                            text: track.label;
+                                            color: track.selected ? Theme.accent-fg : Theme.text-primary;
+                                            font-size: 11.5px;
+                                            font-weight: track.selected ? 700 : 500;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    at-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { ControlState.select-audio-track(track.id); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 0.2. Обработка и вывод
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-audio-fx ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-audio-fx ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-audio-fx;
+                                glyph: Icons.waveform;
+                                badge: ControlState.wasapi-exclusive ? "EXCL" : (ControlState.soxr-enabled ? "SoXR" : "");
+                                expanded: ControlState.sp-audio-fx;
+                                toggled => { ControlState.toggle-spoiler("audio_fx"); }
+                            }
+
+                            if ControlState.sp-audio-fx: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-audio-fx: VerticalLayout {
+                                padding: 11px;
+                                spacing: 7px;
+
+                                HorizontalLayout {
+                                    height: 28px;
+                                    spacing: 5px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: Tr.ctrl-audio-norm;
+                                        active: ControlState.audio-norm;
+                                        clicked => { ControlState.toggle-audio-norm(); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: Tr.ctrl-wasapi-excl;
+                                        active: ControlState.wasapi-exclusive;
+                                        clicked => { ControlState.toggle-wasapi-exclusive(); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: Tr.ctrl-gapless;
+                                        active: ControlState.gapless-enabled;
+                                        clicked => { ControlState.toggle-gapless(); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 27px;
+                                    spacing: 5px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 27px;
+                                        label: "SoXR VHQ";
+                                        active: ControlState.soxr-enabled;
+                                        clicked => { ControlState.toggle-soxr(); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 27px;
+                                        label: "TPDF Dither";
+                                        active: ControlState.audio-dither;
+                                        clicked => { ControlState.toggle-audio-dither(); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 27px;
+                                        label: Tr.ctrl-per-device;
+                                        active: ControlState.auto-device-profile;
+                                        clicked => { ControlState.toggle-auto-device-profile(); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 27px;
+                                    spacing: 5px;
+
+                                    Text {
+                                        horizontal-stretch: 0;
+                                        width: 74px;
+                                        text: Tr.ctrl-replaygain;
+                                        color: Theme.text-muted;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 27px;
+                                        label: Tr.off-label;
+                                        active: ControlState.replaygain-mode == "no";
+                                        clicked => { ControlState.set-replaygain("no"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 27px;
+                                        label: "Track";
+                                        active: ControlState.replaygain-mode == "track";
+                                        clicked => { ControlState.set-replaygain("track"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 27px;
+                                        label: "Album";
+                                        active: ControlState.replaygain-mode == "album";
+                                        clicked => { ControlState.set-replaygain("album"); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 0.3. 15-полосный эквалайзер (ISO 2/3 октавы)
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-audio-eq ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-audio-eq ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-eq-title;
+                                glyph: Icons.sliders;
+                                badge: ControlState.eq-bypass
+                                    ? "BYP"
+                                    : (ControlState.eq-preset != "flat" ? ControlState.eq-preset : "");
+                                expanded: ControlState.sp-audio-eq;
+                                toggled => { ControlState.toggle-spoiler("audio_eq"); }
+                            }
+
+                            if ControlState.sp-audio-eq: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-audio-eq: VerticalLayout {
+                                padding: 11px;
+                                spacing: 7px;
+
+                                HorizontalLayout {
+                                    height: 26px;
+                                    spacing: 4px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: "Flat";
+                                        active: ControlState.eq-preset == "flat";
+                                        clicked => { ControlState.apply-eq-preset("flat"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: "Bass";
+                                        active: ControlState.eq-preset == "bass";
+                                        clicked => { ControlState.apply-eq-preset("bass"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: "Vocal";
+                                        active: ControlState.eq-preset == "vocal";
+                                        clicked => { ControlState.apply-eq-preset("vocal"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: "Rock";
+                                        active: ControlState.eq-preset == "rock";
+                                        clicked => { ControlState.apply-eq-preset("rock"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: "Metal";
+                                        active: ControlState.eq-preset == "metal";
+                                        clicked => { ControlState.apply-eq-preset("metal"); }
+                                    }
+                                }
+
+                                eq-frame := Rectangle {
+                                    property <bool> needs-hscroll: eq-flick.content-width > eq-flick.width + 1px;
+                                    property <length> max-scroll: max(0px, eq-flick.content-width - eq-flick.width);
+
+                                    height: self.needs-hscroll ? 156px : 146px;
+                                    border-radius: Theme.radius-sm;
+                                    background: Theme.glass-well;
+                                    border-width: 1px;
+                                    border-color: Theme.glass-hairline;
+                                    clip: true;
+
+                                    eq-flick := Flickable {
+                                        x: 0px;
+                                        y: 0px;
+                                        width: parent.width;
+                                        height: parent.height - (parent.needs-hscroll ? 10px : 0px);
+                                        interactive: false;
+                                        content-width: eq-row.width;
+                                        content-height: self.height;
+
+                                        changed width => {
+                                            let lim = max(0px, self.content-width - self.width);
+                                            if (self.content-x < -lim) {
+                                                self.content-x = -lim;
+                                            }
+                                            if (self.content-x > 0px) {
+                                                self.content-x = 0px;
+                                            }
+                                        }
+
+                                        eq-row := HorizontalLayout {
+                                            x: 0px;
+                                            y: 0px;
+                                            width: max(eq-flick.width, 412px);
+                                            height: eq-flick.height;
+                                            padding-top: 5px;
+                                            padding-bottom: 5px;
+                                            padding-left: 4px;
+                                            padding-right: 4px;
+                                            spacing: 1px;
+                                            opacity: ControlState.eq-bypass ? 0.45 : 1.0;
+                                            animate opacity { duration: 120ms; }
+
+                                            EqBar {
+                                                freq: "25";
+                                                db <=> ControlState.eq0;
+                                                changed-db(v) => { ControlState.set-eq-band(0, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(0, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "40";
+                                                db <=> ControlState.eq1;
+                                                changed-db(v) => { ControlState.set-eq-band(1, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(1, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "63";
+                                                db <=> ControlState.eq2;
+                                                changed-db(v) => { ControlState.set-eq-band(2, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(2, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "100";
+                                                db <=> ControlState.eq3;
+                                                changed-db(v) => { ControlState.set-eq-band(3, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(3, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "160";
+                                                db <=> ControlState.eq4;
+                                                changed-db(v) => { ControlState.set-eq-band(4, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(4, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "250";
+                                                db <=> ControlState.eq5;
+                                                changed-db(v) => { ControlState.set-eq-band(5, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(5, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "400";
+                                                db <=> ControlState.eq6;
+                                                changed-db(v) => { ControlState.set-eq-band(6, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(6, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "630";
+                                                db <=> ControlState.eq7;
+                                                changed-db(v) => { ControlState.set-eq-band(7, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(7, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "1k";
+                                                db <=> ControlState.eq8;
+                                                changed-db(v) => { ControlState.set-eq-band(8, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(8, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "1.6k";
+                                                db <=> ControlState.eq9;
+                                                changed-db(v) => { ControlState.set-eq-band(9, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(9, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "2.5k";
+                                                db <=> ControlState.eq10;
+                                                changed-db(v) => { ControlState.set-eq-band(10, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(10, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "4k";
+                                                db <=> ControlState.eq11;
+                                                changed-db(v) => { ControlState.set-eq-band(11, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(11, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "6.3k";
+                                                db <=> ControlState.eq12;
+                                                changed-db(v) => { ControlState.set-eq-band(12, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(12, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "10k";
+                                                db <=> ControlState.eq13;
+                                                changed-db(v) => { ControlState.set-eq-band(13, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(13, v); }
+                                            }
+
+                                            EqBar {
+                                                freq: "16k";
+                                                db <=> ControlState.eq14;
+                                                changed-db(v) => { ControlState.set-eq-band(14, v); }
+                                                committed-db(v) => { ControlState.commit-eq-band(14, v); }
+                                            }
+                                        }
+                                    }
+
+                                    if eq-frame.needs-hscroll: Rectangle {
+                                        property <length> thumb-w: max(28px, self.width * (eq-flick.width / max(1px, eq-flick.content-width)));
+                                        property <length> avail-w: max(0px, self.width - self.thumb-w);
+                                        property <float> scroll-frac: eq-frame.max-scroll > 0px
+                                            ? min(1.0, max(0.0, (-eq-flick.content-x) / eq-frame.max-scroll))
+                                            : 0.0;
+
+                                        x: 6px;
+                                        y: parent.height - 8px;
+                                        width: max(0px, parent.width - 12px);
+                                        height: 6px;
+                                        border-radius: 3px;
+                                        background: Theme.glass-control;
+
+                                        Rectangle {
+                                            x: parent.avail-w * parent.scroll-frac;
+                                            y: 1px;
+                                            width: parent.thumb-w;
+                                            height: 4px;
+                                            border-radius: 2px;
+                                            background: eq-sb-ta.has-hover || eq-sb-ta.pressed ? Theme.accent : Theme.text-muted;
+                                        }
+
+                                        eq-sb-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            pointer-event(ev) => {
+                                                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                                                    let frac = min(1.0, max(0.0, (self.mouse-x - parent.thumb-w / 2) / max(1px, parent.avail-w)));
+                                                    eq-flick.content-x = -eq-frame.max-scroll * frac;
+                                                }
+                                            }
+                                            moved => {
+                                                if (self.pressed) {
+                                                    let frac = min(1.0, max(0.0, (self.mouse-x - parent.thumb-w / 2) / max(1px, parent.avail-w)));
+                                                    eq-flick.content-x = -eq-frame.max-scroll * frac;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 26px;
+                                    spacing: 4px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: "Bypass";
+                                        active: ControlState.eq-bypass;
+                                        clicked => { ControlState.toggle-eq-bypass(); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: "Auto-Preamp";
+                                        active: ControlState.eq-auto-preamp;
+                                        clicked => { ControlState.toggle-eq-auto-preamp(); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 26px;
+                                        label: Tr.ctrl-reset;
+                                        clicked => { ControlState.apply-eq-preset("flat"); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 0.4. AutoEQ (ParametricEQ.txt + подтягиваемый каталог)
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-audio-autoeq ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-audio-autoeq ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: "AutoEQ";
+                                glyph: Icons.headphones;
+                                badge: ControlState.active-autoeq != ""
+                                    ? (ControlState.eq-bypass ? "BYP" : "ON")
+                                    : (ControlState.autoeq-profiles.length > 0 ? ("" + ControlState.autoeq-profiles.length) : "");
+                                expanded: ControlState.sp-audio-autoeq;
+                                toggled => { ControlState.toggle-spoiler("audio_autoeq"); }
+                            }
+
+                            if ControlState.sp-audio-autoeq: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-audio-autoeq: VerticalLayout {
+                                padding: 11px;
+                                spacing: 7px;
+
+                                HorizontalLayout {
+                                    spacing: 5px;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        text: ControlState.active-autoeq != ""
+                                            ? ControlState.active-autoeq
+                                            : "ParametricEQ.txt";
+                                        color: ControlState.active-autoeq != "" ? Theme.accent : Theme.text-muted;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    if ControlState.active-autoeq != "": VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+
+                                        CtrlBtn {
+                                            width: 48px;
+                                            height: 24px;
+                                            label: Tr.off-label;
+                                            clicked => { ControlState.select-autoeq(""); }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+
+                                        CtrlBtn {
+                                            width: 76px;
+                                            height: 24px;
+                                            label: Tr.ctrl-autoeq-catalog;
+                                            active: ControlState.autoeq-catalog-open;
+                                            clicked => { ControlState.toggle-autoeq-catalog(); }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+
+                                        CtrlBtn {
+                                            width: 82px;
+                                            height: 24px;
+                                            label: Tr.ctrl-autoeq-import;
+                                            clicked => { ControlState.import-autoeq(); }
+                                        }
+                                    }
+                                }
+
+                                if ControlState.autoeq-catalog-open: Rectangle {
+                                    border-radius: Theme.radius-sm;
+                                    background: Theme.glass-well;
+                                    border-width: 1px;
+                                    border-color: Theme.glass-hairline;
+                                    clip: true;
+
+                                    VerticalLayout {
+                                        padding: 8px;
+                                        spacing: 6px;
+
+                                        HorizontalLayout {
+                                            height: 28px;
+                                            spacing: 5px;
+
+                                            Rectangle {
+                                                horizontal-stretch: 1;
+                                                min-width: 0px;
+                                                border-radius: 6px;
+                                                background: Theme.glass-control;
+                                                border-width: 1px;
+                                                border-color: aeq-search.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                                                HorizontalLayout {
+                                                    padding-left: 8px;
+                                                    padding-right: 4px;
+                                                    spacing: 4px;
+
+                                                    aeq-search := OpvsTextInput {
+                                                        horizontal-stretch: 1;
+                                                        min-width: 0px;
+                                                        preferred-width: 0px;
+                                                        text <=> ControlState.autoeq-catalog-query;
+                                                        placeholder: Tr.ctrl-autoeq-search-ph;
+                                                        font-size: 12px;
+                                                        edited(q) => { ControlState.search-autoeq-catalog(q); }
+                                                    }
+
+                                                    if ControlState.autoeq-catalog-query != "": VerticalLayout {
+                                                        horizontal-stretch: 0;
+                                                        alignment: center;
+
+                                                        Rectangle {
+                                                            width: 20px;
+                                                            height: 20px;
+                                                            border-radius: 5px;
+                                                            background: clr-q-ta.has-hover ? Theme.glass-control-hover : transparent;
+
+                                                            PhIcon {
+                                                                x: (parent.width - self.width) / 2;
+                                                                y: (parent.height - self.height) / 2;
+                                                                glyph: Icons.close;
+                                                                size: 11px;
+                                                                icon-color: Theme.text-muted;
+                                                            }
+
+                                                            clr-q-ta := TouchArea {
+                                                                mouse-cursor: pointer;
+                                                                clicked => {
+                                                                    ControlState.autoeq-catalog-query = "";
+                                                                    ControlState.search-autoeq-catalog("");
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+
+                                            VerticalLayout {
+                                                horizontal-stretch: 0;
+                                                alignment: center;
+
+                                                CtrlBtn {
+                                                    width: 78px;
+                                                    height: 28px;
+                                                    label: ControlState.autoeq-catalog-busy ? Tr.loading-label : Tr.refresh-label;
+                                                    active: ControlState.autoeq-catalog-busy;
+                                                    clicked => { ControlState.refresh-autoeq-catalog(); }
+                                                }
+                                            }
+                                        }
+
+                                        if ControlState.autoeq-catalog-status != "": Text {
+                                            text: ControlState.autoeq-catalog-status;
+                                            color: Theme.text-muted;
+                                            font-family: Theme.font-mono;
+                                            font-size: 11px;
+                                            overflow: elide;
+                                        }
+
+                                        if ControlState.autoeq-catalog-count == 0 && !ControlState.autoeq-catalog-busy: Text {
+                                            text: Tr.ctrl-autoeq-empty-index;
+                                            color: Theme.text-muted;
+                                            font-size: 12px;
+                                            font-weight: 500;
+                                            wrap: word-wrap;
+                                        }
+
+                                        if ControlState.autoeq-catalog-count > 0
+                                            && ControlState.autoeq-catalog-results.length == 0
+                                            && !ControlState.autoeq-catalog-busy: Text {
+                                            text: Tr.ctrl-autoeq-no-matches;
+                                            color: Theme.text-muted;
+                                            font-size: 12px;
+                                            font-weight: 500;
+                                            wrap: word-wrap;
+                                        }
+
+                                        if ControlState.autoeq-catalog-results.length > 0: OpvsScrollView {
+                                            height: min(
+                                                224px,
+                                                ControlState.autoeq-catalog-results.length * 40px
+                                                + max(0, ControlState.autoeq-catalog-results.length - 1) * 4px);
+                                            user-activity => { root.user-activity(); }
+
+                                            VerticalLayout {
+                                                spacing: 4px;
+                                                alignment: start;
+
+                                                for item in ControlState.autoeq-catalog-results: Rectangle {
+                                                    height: 40px;
+                                                    border-radius: 6px;
+                                                    background: item.downloading
+                                                        ? Theme.glass-control-hover
+                                                        : (cat-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control);
+                                                    border-width: 1px;
+                                                    border-color: item.saved ? Theme.accent : Theme.glass-hairline;
+                                                    clip: true;
+
+                                                    HorizontalLayout {
+                                                        padding-left: 9px;
+                                                        padding-right: 9px;
+                                                        spacing: 8px;
+
+                                                        VerticalLayout {
+                                                            horizontal-stretch: 1;
+                                                            min-width: 0px;
+                                                            alignment: center;
+                                                            spacing: 1px;
+
+                                                            Text {
+                                                                min-width: 0px;
+                                                                text: item.name;
+                                                                color: Theme.text-primary;
+                                                                font-size: 12px;
+                                                                font-weight: 600;
+                                                                overflow: elide;
+                                                            }
+
+                                                            if item.source != "": Text {
+                                                                min-width: 0px;
+                                                                text: item.source;
+                                                                color: Theme.text-muted;
+                                                                font-family: Theme.font-mono;
+                                                                font-size: 11px;
+                                                                overflow: elide;
+                                                            }
+                                                        }
+
+                                                        VerticalLayout {
+                                                            horizontal-stretch: 0;
+                                                            alignment: center;
+
+                                                            if item.downloading: Text {
+                                                                text: "...";
+                                                                color: Theme.accent;
+                                                                font-family: Theme.font-mono;
+                                                                font-size: 11px;
+                                                                font-weight: 700;
+                                                            }
+
+                                                            if !item.downloading && item.saved: Text {
+                                                                text: Tr.ctrl-autoeq-saved;
+                                                                color: Theme.accent;
+                                                                font-family: Theme.font-mono;
+                                                                font-size: 11px;
+                                                                font-weight: 700;
+                                                            }
+
+                                                            if !item.downloading && !item.saved: PhIcon {
+                                                                glyph: Icons.download;
+                                                                size: 15px;
+                                                                icon-color: cat-ta.has-hover ? Theme.accent : Theme.text-muted;
+                                                            }
+                                                        }
+                                                    }
+
+                                                    cat-ta := TouchArea {
+                                                        mouse-cursor: pointer;
+                                                        clicked => {
+                                                            ControlState.download-autoeq-entry(item.rel-path);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                for prof in ControlState.autoeq-profiles: HorizontalLayout {
+                                    height: 29px;
+                                    spacing: 4px;
+
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        border-radius: 7px;
+                                        background: prof.active
+                                            ? Theme.accent
+                                            : (aeq-ta.has-hover ? Theme.glass-control-hover : Theme.glass-well);
+                                        border-width: 1px;
+                                        border-color: prof.active ? transparent : Theme.glass-hairline;
+                                        clip: true;
+
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+
+                                            Text {
+                                                min-width: 0px;
+                                                text: prof.name;
+                                                color: prof.active ? Theme.accent-fg : Theme.text-primary;
+                                                font-size: 11.5px;
+                                                font-weight: prof.active ? 700 : 500;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+
+                                        aeq-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                ControlState.select-autoeq(prof.active ? "" : prof.name);
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        horizontal-stretch: 0;
+                                        width: 29px;
+                                        border-radius: 7px;
+                                        background: del-ta.has-hover ? Theme.danger : Theme.glass-well;
+                                        border-width: 1px;
+                                        border-color: del-ta.has-hover ? transparent : Theme.glass-hairline;
+
+                                        PhIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            glyph: Icons.close;
+                                            size: 12px;
+                                            icon-color: del-ta.has-hover ? #ffffff : Theme.text-muted;
+                                        }
+
+                                        del-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { ControlState.delete-autoeq(prof.name); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 0.5. Аудиоустройство
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-audio-device ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-audio-device ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-audio-device;
+                                glyph: Icons.speaker-high;
+                                badge: ControlState.audio-devices.length > 0 ? ("" + ControlState.audio-devices.length) : "";
+                                expanded: ControlState.sp-audio-device;
+                                toggled => { ControlState.toggle-spoiler("audio_device"); }
+                            }
+
+                            if ControlState.sp-audio-device: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-audio-device: VerticalLayout {
+                                padding: 11px;
+                                spacing: 6px;
+
+                                CtrlBtn {
+                                    height: 27px;
+                                    label: Tr.refresh-label;
+                                    clicked => { ControlState.refresh-audio-devices(); }
+                                }
+
+                                for dev in ControlState.audio-devices: Rectangle {
+                                    height: 30px;
+                                    border-radius: 7px;
+                                    background: dev.selected ? Theme.accent : (dv-ta.has-hover ? Theme.glass-control-hover : Theme.glass-well);
+                                    border-width: 1px;
+                                    border-color: dev.selected ? transparent : Theme.glass-hairline;
+                                    clip: true;
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+
+                                        Text {
+                                            min-width: 0px;
+                                            text: dev.label;
+                                            color: dev.selected ? Theme.accent-fg : Theme.text-primary;
+                                            font-size: 11.5px;
+                                            font-weight: dev.selected ? 700 : 500;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    dv-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { ControlState.select-audio-device(dev.name); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1. ВИДЕО
+                if ControlState.active-tab == 1: VerticalLayout {
+                    spacing: 8px;
+
+                    // 1.1. Цвет и яркость
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-video-color ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-video-color ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-vid-color;
+                                glyph: Icons.palette;
+                                badge: (Math.round(ControlState.brightness) != 0
+                                    || Math.round(ControlState.contrast) != 0
+                                    || Math.round(ControlState.gamma) != 0
+                                    || Math.round(ControlState.saturation) != 0) ? "MOD" : "";
+                                expanded: ControlState.sp-video-color;
+                                toggled => { ControlState.toggle-spoiler("video_color"); }
+                            }
+
+                            if ControlState.sp-video-color: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-video-color: VerticalLayout {
+                                padding: 11px;
+                                spacing: 8px;
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-brightness;
+                                    value-text: "" + Math.round(ControlState.brightness);
+                                    min-val: -100.0;
+                                    max-val: 100.0;
+                                    has-default: true;
+                                    default-val: 0.0;
+                                    value <=> ControlState.brightness;
+                                    changed-val(v) => {
+                                        ControlState.apply-video-eq(Math.round(v), Math.round(ControlState.contrast), Math.round(ControlState.gamma), Math.round(ControlState.saturation));
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-contrast;
+                                    value-text: "" + Math.round(ControlState.contrast);
+                                    min-val: -100.0;
+                                    max-val: 100.0;
+                                    has-default: true;
+                                    default-val: 0.0;
+                                    value <=> ControlState.contrast;
+                                    changed-val(v) => {
+                                        ControlState.apply-video-eq(Math.round(ControlState.brightness), Math.round(v), Math.round(ControlState.gamma), Math.round(ControlState.saturation));
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-gamma;
+                                    value-text: "" + Math.round(ControlState.gamma);
+                                    min-val: -100.0;
+                                    max-val: 100.0;
+                                    has-default: true;
+                                    default-val: 0.0;
+                                    value <=> ControlState.gamma;
+                                    changed-val(v) => {
+                                        ControlState.apply-video-eq(Math.round(ControlState.brightness), Math.round(ControlState.contrast), Math.round(v), Math.round(ControlState.saturation));
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-saturation;
+                                    value-text: "" + Math.round(ControlState.saturation);
+                                    min-val: -100.0;
+                                    max-val: 100.0;
+                                    has-default: true;
+                                    default-val: 0.0;
+                                    value <=> ControlState.saturation;
+                                    changed-val(v) => {
+                                        ControlState.apply-video-eq(Math.round(ControlState.brightness), Math.round(ControlState.contrast), Math.round(ControlState.gamma), Math.round(v));
+                                    }
+                                }
+
+                                CtrlBtn {
+                                    height: 28px;
+                                    label: Tr.ctrl-reset;
+                                    clicked => { ControlState.reset-video-eq(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // 1.2. Кадр и масштаб
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-video-frame ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-video-frame ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-vid-frame;
+                                glyph: Icons.film;
+                                badge: ControlState.aspect-mode != "auto"
+                                    ? ControlState.aspect-mode
+                                    : (Math.round(ControlState.video-zoom * 100.0) != 0
+                                    ? (Math.round(ControlState.video-zoom * 100.0) + "%")
+                                    : "");
+                                expanded: ControlState.sp-video-frame;
+                                toggled => { ControlState.toggle-spoiler("video_frame"); }
+                            }
+
+                            if ControlState.sp-video-frame: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-video-frame: VerticalLayout {
+                                padding: 11px;
+                                spacing: 8px;
+
+                                Text {
+                                    text: Tr.ctrl-aspect;
+                                    color: Theme.text-muted;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                }
+
+                                HorizontalLayout {
+                                    height: 28px;
+                                    spacing: 5px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "Auto";
+                                        active: ControlState.aspect-mode == "auto";
+                                        clicked => { ControlState.aspect-mode = "auto"; ControlState.set-aspect("auto"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "16:9";
+                                        active: ControlState.aspect-mode == "16:9";
+                                        clicked => { ControlState.aspect-mode = "16:9"; ControlState.set-aspect("16:9"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "4:3";
+                                        active: ControlState.aspect-mode == "4:3";
+                                        clicked => { ControlState.aspect-mode = "4:3"; ControlState.set-aspect("4:3"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "21:9";
+                                        active: ControlState.aspect-mode == "21:9";
+                                        clicked => { ControlState.aspect-mode = "21:9"; ControlState.set-aspect("21:9"); }
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-zoom;
+                                    value-text: Math.round(ControlState.video-zoom * 100.0) + "%";
+                                    min-val: -0.5;
+                                    max-val: 1.0;
+                                    has-default: true;
+                                    default-val: 0.0;
+                                    value <=> ControlState.video-zoom;
+                                    changed-val(v) => { ControlState.set-zoom(v); }
+                                }
+                            }
+                        }
+                    }
+
+                    // 1.3. HDR / Тонмаппинг
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-video-hdr ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-video-hdr ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-vid-hdr;
+                                glyph: Icons.sun;
+                                badge: ControlState.hdr-mode != "auto" ? ControlState.hdr-mode : "";
+                                expanded: ControlState.sp-video-hdr;
+                                toggled => { ControlState.toggle-spoiler("video_hdr"); }
+                            }
+
+                            if ControlState.sp-video-hdr: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-video-hdr: VerticalLayout {
+                                padding: 11px;
+                                spacing: 6px;
+
+                                HorizontalLayout {
+                                    height: 28px;
+                                    spacing: 5px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "Auto";
+                                        active: ControlState.hdr-mode == "auto";
+                                        clicked => { ControlState.hdr-mode = "auto"; ControlState.set-hdr-mode("auto"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "Hable";
+                                        active: ControlState.hdr-mode == "hable";
+                                        clicked => { ControlState.hdr-mode = "hable"; ControlState.set-hdr-mode("hable"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "BT.2390";
+                                        active: ControlState.hdr-mode == "bt.2390";
+                                        clicked => { ControlState.hdr-mode = "bt.2390"; ControlState.set-hdr-mode("bt.2390"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "Clip";
+                                        active: ControlState.hdr-mode == "clip";
+                                        clicked => { ControlState.hdr-mode = "clip"; ControlState.set-hdr-mode("clip"); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 1.4. P2P-раздача (Хост)
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-video-p2p ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-video-p2p ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-vid-p2p;
+                                glyph: Icons.broadcast;
+                                badge: ControlState.p2p-quality;
+                                expanded: ControlState.sp-video-p2p;
+                                toggled => { ControlState.toggle-spoiler("video_p2p"); }
+                            }
+
+                            if ControlState.sp-video-p2p: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-video-p2p: VerticalLayout {
+                                padding: 11px;
+                                spacing: 6px;
+
+                                Text {
+                                    text: Tr.ctrl-p2p-quality;
+                                    color: Theme.text-muted;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                }
+
+                                HorizontalLayout {
+                                    height: 28px;
+                                    spacing: 5px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "Source";
+                                        active: ControlState.p2p-quality == "source";
+                                        clicked => { ControlState.p2p-quality = "source"; ControlState.set-p2p-quality("source"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "1080p";
+                                        active: ControlState.p2p-quality == "1080p";
+                                        clicked => { ControlState.p2p-quality = "1080p"; ControlState.set-p2p-quality("1080p"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "720p";
+                                        active: ControlState.p2p-quality == "720p";
+                                        clicked => { ControlState.p2p-quality = "720p"; ControlState.set-p2p-quality("720p"); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 28px;
+                                        label: "480p";
+                                        active: ControlState.p2p-quality == "480p";
+                                        clicked => { ControlState.p2p-quality = "480p"; ControlState.set-p2p-quality("480p"); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. СУБТИТРЫ
+                if ControlState.active-tab == 2: VerticalLayout {
+                    spacing: 8px;
+
+                    // 2.1. Дорожки
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-sub-tracks ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-sub-tracks ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.sub-tracks;
+                                glyph: Icons.subtitles;
+                                badge: ControlState.sub-tracks.length > 0
+                                    ? ("" + ControlState.sub-tracks.length)
+                                    : (ControlState.sub-visible ? Tr.on-label : Tr.off-label);
+                                expanded: ControlState.sp-sub-tracks;
+                                toggled => { ControlState.toggle-spoiler("sub_tracks"); }
+                            }
+
+                            if ControlState.sp-sub-tracks: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-sub-tracks: VerticalLayout {
+                                padding: 11px;
+                                spacing: 7px;
+
+                                HorizontalLayout {
+                                    height: 30px;
+                                    spacing: 6px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px;
+                                        label: Tr.ctrl-sub-show;
+                                        active: ControlState.sub-visible;
+                                        clicked => { ControlState.toggle-sub-visible(); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px;
+                                        label: Tr.ctrl-sub-load;
+                                        clicked => { ControlState.load-external-sub(); }
+                                    }
+                                }
+
+                                if ControlState.sub-tracks.length == 0: Text {
+                                    text: Tr.no-sub-tracks;
+                                    color: Theme.text-muted;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                }
+
+                                for sub in ControlState.sub-tracks: Rectangle {
+                                    height: 30px;
+                                    border-radius: 7px;
+                                    background: sub.selected ? Theme.accent : (st-ta.has-hover ? Theme.glass-control-hover : Theme.glass-well);
+                                    border-width: 1px;
+                                    border-color: sub.selected ? transparent : Theme.glass-hairline;
+                                    clip: true;
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+
+                                        Text {
+                                            min-width: 0px;
+                                            text: sub.label;
+                                            color: sub.selected ? Theme.accent-fg : Theme.text-primary;
+                                            font-size: 11.5px;
+                                            font-weight: sub.selected ? 700 : 500;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    st-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { ControlState.select-sub-track(sub.id); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2.2. Внешний вид
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-sub-style ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-sub-style ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-sub-style;
+                                glyph: Icons.palette;
+                                badge: Math.round(ControlState.sub-scale * 100.0) + "%";
+                                expanded: ControlState.sp-sub-style;
+                                toggled => { ControlState.toggle-spoiler("sub_style"); }
+                            }
+
+                            if ControlState.sp-sub-style: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-sub-style: VerticalLayout {
+                                padding: 11px;
+                                spacing: 8px;
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-sub-scale;
+                                    value-text: Math.round(ControlState.sub-scale * 100.0) + "%";
+                                    min-val: 0.4;
+                                    max-val: 2.2;
+                                    has-default: true;
+                                    default-val: 1.0;
+                                    value <=> ControlState.sub-scale;
+                                    changed-val(v) => {
+                                        ControlState.apply-sub-style(v, Math.round(ControlState.sub-pos), Math.round(ControlState.sub-margin-x), ControlState.sub-delay);
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-sub-pos;
+                                    value-text: Math.round(ControlState.sub-pos) + "%";
+                                    min-val: 10.0;
+                                    max-val: 100.0;
+                                    has-default: true;
+                                    default-val: 100.0;
+                                    value <=> ControlState.sub-pos;
+                                    changed-val(v) => {
+                                        ControlState.apply-sub-style(ControlState.sub-scale, Math.round(v), Math.round(ControlState.sub-margin-x), ControlState.sub-delay);
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-sub-margin;
+                                    value-text: Math.round(ControlState.sub-margin-x) + " px";
+                                    min-val: 0.0;
+                                    max-val: 160.0;
+                                    has-default: true;
+                                    default-val: 25.0;
+                                    value <=> ControlState.sub-margin-x;
+                                    changed-val(v) => {
+                                        ControlState.apply-sub-style(ControlState.sub-scale, Math.round(ControlState.sub-pos), Math.round(v), ControlState.sub-delay);
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-sub-outline;
+                                    value-text: Math.round(ControlState.sub-outline-pct) + "%";
+                                    min-val: 0.0;
+                                    max-val: 100.0;
+                                    has-default: true;
+                                    default-val: 65.0;
+                                    value <=> ControlState.sub-outline-pct;
+                                    changed-val(v) => {
+                                        ControlState.apply-sub-appearance(Math.round(v), Math.round(ControlState.sub-bg-pct));
+                                    }
+                                }
+
+                                CtrlSlider {
+                                    label: Tr.ctrl-sub-bg;
+                                    value-text: Math.round(ControlState.sub-bg-pct) + "%";
+                                    min-val: 0.0;
+                                    max-val: 100.0;
+                                    has-default: true;
+                                    default-val: 0.0;
+                                    value <=> ControlState.sub-bg-pct;
+                                    changed-val(v) => {
+                                        ControlState.apply-sub-appearance(Math.round(ControlState.sub-outline-pct), Math.round(v));
+                                    }
+                                }
+
+                                CtrlBtn {
+                                    height: 28px;
+                                    label: Tr.ctrl-reset;
+                                    clicked => { ControlState.reset-sub-style(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2.3. Синхронизация
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-sub-sync ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-sub-sync ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-sub-sync;
+                                glyph: Icons.history;
+                                badge: (Math.round(ControlState.sub-delay * 10.0) / 10.0) + "s";
+                                expanded: ControlState.sp-sub-sync;
+                                toggled => { ControlState.toggle-spoiler("sub_sync"); }
+                            }
+
+                            if ControlState.sp-sub-sync: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-sub-sync: VerticalLayout {
+                                padding: 11px;
+                                spacing: 7px;
+
+                                HorizontalLayout {
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        text: Tr.ctrl-sub-delay;
+                                        color: Theme.text-primary;
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        horizontal-stretch: 0;
+                                        text: (Math.round(ControlState.sub-delay * 10.0) / 10.0) + " s";
+                                        color: Theme.accent;
+                                        font-family: Theme.font-mono;
+                                        font-size: 11.5px;
+                                        font-weight: 700;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px;
+                                    spacing: 4px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "-0.5s";
+                                        clicked => {
+                                            ControlState.sub-delay = max(-30.0, ControlState.sub-delay - 0.5);
+                                            ControlState.apply-sub-style(ControlState.sub-scale, Math.round(ControlState.sub-pos), Math.round(ControlState.sub-margin-x), ControlState.sub-delay);
+                                        }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "-0.1s";
+                                        clicked => {
+                                            ControlState.sub-delay = max(-30.0, ControlState.sub-delay - 0.1);
+                                            ControlState.apply-sub-style(ControlState.sub-scale, Math.round(ControlState.sub-pos), Math.round(ControlState.sub-margin-x), ControlState.sub-delay);
+                                        }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "0s";
+                                        clicked => {
+                                            ControlState.sub-delay = 0.0;
+                                            ControlState.apply-sub-style(ControlState.sub-scale, Math.round(ControlState.sub-pos), Math.round(ControlState.sub-margin-x), 0.0);
+                                        }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "+0.1s";
+                                        clicked => {
+                                            ControlState.sub-delay = min(30.0, ControlState.sub-delay + 0.1);
+                                            ControlState.apply-sub-style(ControlState.sub-scale, Math.round(ControlState.sub-pos), Math.round(ControlState.sub-margin-x), ControlState.sub-delay);
+                                        }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "+0.5s";
+                                        clicked => {
+                                            ControlState.sub-delay = min(30.0, ControlState.sub-delay + 0.5);
+                                            ControlState.apply-sub-style(ControlState.sub-scale, Math.round(ControlState.sub-pos), Math.round(ControlState.sub-margin-x), ControlState.sub-delay);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. ПРОСМОТР
+                if ControlState.active-tab == 3: VerticalLayout {
+                    spacing: 8px;
+
+                    // 3.1. Скорость и шаг
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-play-speed ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-play-speed ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-sec-play-speed;
+                                glyph: Icons.fast-forward;
+                                badge: (Math.round(ControlState.playback-speed * 100.0) / 100.0) + "x";
+                                expanded: ControlState.sp-play-speed;
+                                toggled => { ControlState.toggle-spoiler("play_speed"); }
+                            }
+
+                            if ControlState.sp-play-speed: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-play-speed: VerticalLayout {
+                                padding: 11px;
+                                spacing: 8px;
+
+                                Text {
+                                    text: Tr.ctrl-speed;
+                                    color: Theme.text-muted;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px;
+                                    spacing: 3px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "0.5x";
+                                        active: ControlState.playback-speed == 0.5;
+                                        clicked => { ControlState.playback-speed = 0.5; ControlState.set-speed(0.5); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "0.75x";
+                                        active: ControlState.playback-speed == 0.75;
+                                        clicked => { ControlState.playback-speed = 0.75; ControlState.set-speed(0.75); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "1.0x";
+                                        active: ControlState.playback-speed == 1.0;
+                                        clicked => { ControlState.playback-speed = 1.0; ControlState.set-speed(1.0); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "1.25x";
+                                        active: ControlState.playback-speed == 1.25;
+                                        clicked => { ControlState.playback-speed = 1.25; ControlState.set-speed(1.25); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "1.5x";
+                                        active: ControlState.playback-speed == 1.5;
+                                        clicked => { ControlState.playback-speed = 1.5; ControlState.set-speed(1.5); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "1.75x";
+                                        active: ControlState.playback-speed == 1.75;
+                                        clicked => { ControlState.playback-speed = 1.75; ControlState.set-speed(1.75); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        label: "2.0x";
+                                        active: ControlState.playback-speed == 2.0;
+                                        clicked => { ControlState.playback-speed = 2.0; ControlState.set-speed(2.0); }
+                                    }
+                                }
+
+                                Text {
+                                    text: Tr.ctrl-frame-step;
+                                    color: Theme.text-muted;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px;
+                                    spacing: 6px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px;
+                                        label: Tr.ctrl-frame-prev;
+                                        clicked => { ControlState.frame-step(false); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px;
+                                        label: Tr.ctrl-frame-next;
+                                        clicked => { ControlState.frame-step(true); }
+                                    }
+                                }
+
+                                CtrlBtn {
+                                    height: 30px;
+                                    label: Tr.skip-op-btn;
+                                    active: true;
+                                    clicked => { ControlState.skip-opening(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3.2. Повтор A–B
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-play-ab ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-play-ab ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-ab-loop;
+                                glyph: Icons.repeat;
+                                badge: ControlState.ab-status != "A: —  |  B: —" ? "ON" : "";
+                                expanded: ControlState.sp-play-ab;
+                                toggled => { ControlState.toggle-spoiler("play_ab"); }
+                            }
+
+                            if ControlState.sp-play-ab: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-play-ab: VerticalLayout {
+                                padding: 11px;
+                                spacing: 7px;
+
+                                Text {
+                                    text: ControlState.ab-status;
+                                    color: Theme.accent;
+                                    font-family: Theme.font-mono;
+                                    font-size: 11.5px;
+                                    font-weight: 700;
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px;
+                                    spacing: 5px;
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px;
+                                        label: Tr.ctrl-set-a;
+                                        clicked => { ControlState.set-ab-point(false); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px;
+                                        label: Tr.ctrl-set-b;
+                                        clicked => { ControlState.set-ab-point(true); }
+                                    }
+
+                                    CtrlBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px;
+                                        label: Tr.ctrl-reset;
+                                        clicked => { ControlState.clear-ab-loop(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 3.3. Главы (.mkv)
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: ControlState.sp-play-chapters ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: ControlState.sp-play-chapters ? Theme.accent : Theme.glass-hairline;
+                        clip: true;
+
+                        VerticalLayout {
+                            spacing: 0px;
+
+                            CtrlSectionHeader {
+                                title: Tr.ctrl-chapters-title;
+                                glyph: Icons.list;
+                                badge: ControlState.chapters.length > 0 ? ("" + ControlState.chapters.length) : "";
+                                expanded: ControlState.sp-play-chapters;
+                                toggled => { ControlState.toggle-spoiler("play_chapters"); }
+                            }
+
+                            if ControlState.sp-play-chapters: Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            if ControlState.sp-play-chapters: VerticalLayout {
+                                padding: 11px;
+                                spacing: 5px;
+
+                                if ControlState.chapters.length == 0: Text {
+                                    text: Tr.no-chapters;
+                                    color: Theme.text-muted;
+                                    font-size: 12px;
+                                    wrap: word-wrap;
+                                }
+
+                                for ch in ControlState.chapters: Rectangle {
+                                    height: 30px;
+                                    border-radius: 7px;
+                                    background: ch.active ? Theme.accent : (ch-ta.has-hover ? Theme.glass-control-hover : Theme.glass-well);
+                                    border-width: 1px;
+                                    border-color: ch.active ? transparent : Theme.glass-hairline;
+                                    clip: true;
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 8px;
+
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            text: ch.title;
+                                            color: ch.active ? Theme.accent-fg : Theme.text-primary;
+                                            font-size: 11.5px;
+                                            font-weight: ch.active ? 700 : 500;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        Text {
+                                            horizontal-stretch: 0;
+                                            text: ch.time-label;
+                                            color: ch.active ? Theme.accent-fg : Theme.text-muted;
+                                            font-family: Theme.font-mono;
+                                            font-size: 11px;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    ch-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { ControlState.jump-to-chapter(ch.index); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component ControlWindow inherits Window {
+    title: "OPVS Control";
+    preferred-width: 472px;
+    preferred-height: 580px;
+    min-width: 280px;
+    min-height: 280px;
+    no-frame: true;
+    always-on-top: ControlState.is-pinned;
+    background: Theme.bg-bar;
+    default-font-family: Theme.font-ui;
+    default-font-size: 12.5px;
+
+    callback start-window-drag();
+
+    ControlPanelContent {
+        width: 100%;
+        height: 100%;
+        floating: true;
+        start-window-drag => { root.start-window-drag(); }
+    }
+}

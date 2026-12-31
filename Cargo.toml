@@ -1,0 +1,84 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/opvs-core",
+    "crates/opvs-player",
+    "crates/opvs-ui",
+    "crates/opvs-app",
+    "crates/opvs-shield-proxy",
+    "modules/mod-library",
+    "modules/mod-party",
+    "modules/mod-voice",
+    "modules/mod-p2p-stream",
+    "modules/mod-web",
+    "modules/mod-audio",
+    "modules/mod-plugins",
+    "modules/mod-updater",
+]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+
+[workspace.dependencies]
+tokio = { version = "1", features = [
+    "rt-multi-thread",
+    "sync",
+    "macros",
+    "time",
+    "net",
+] }
+tokio-tungstenite = { version = "0.24", features = ["native-tls"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "native-tls",
+] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+anyhow = "1"
+slint = { version = "1", default-features = false, features = [
+    "compat-1-2",
+    "std",
+    "renderer-skia",
+    "unstable-wgpu-30",
+    "accessibility",
+] }
+slint-build = "1"
+libloading = "0.8"
+rfd = "0.15"
+arboard = "3"
+p256 = { version = "0.13", features = ["ecdh"] }
+hkdf = "0.12"
+sha2 = "0.10"
+aes-gcm = "0.10"
+base64 = "0.22"
+rand_core = { version = "0.6", features = ["getrandom"] }
+bytes = "1"
+webrtc = "0.12"
+cpal = "0.15"
+nnnoiseless = "0.5"
+walkdir = "2"
+notify = "6"
+lofty = "0.22"
+nucleo-matcher = "0.3"
+symphonia = { version = "0.5", features = ["all"] }
+encoding_rs = "0.8"
+image = { version = "0.25", default-features = false, features = [
+    "jpeg",
+    "png",
+    "webp",
+] }
+mlua = { version = "0.11", features = ["luau", "serialize"] }
+toml = "0.8"
+
+# Ускоряет Slint/femtovg/symphonia в cargo run, сохраняя быструю пересборку наших крейтов
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

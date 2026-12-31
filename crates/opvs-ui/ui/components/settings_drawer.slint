@@ -1,0 +1,2276 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { OpvsScrollView } from "scroll_view.slint";
+import { OpvsTextInput } from "text_input.slint";
+import {
+    UpdatesState,
+    UpdatesCatalogSection,
+} from "updates_catalog_section.slint";
+import {
+    PluginsState,
+    PluginsSection,
+} from "plugins_section.slint";
+
+export struct ModuleItem {
+    id: string,
+    name: string,
+    description: string,
+    enabled: bool,
+}
+
+export struct SkinItem {
+    id: string,
+    name: string,
+    subtitle: string,
+    active: bool,
+}
+
+export struct AccentItem {
+    id: string,
+    name: string,
+    swatch: color,
+    active: bool,
+}
+
+export struct IndexedFolderItem {
+    path: string,
+    name: string,
+}
+
+export struct VoiceDeviceItem {
+    id: string,
+    label: string,
+    active: bool,
+}
+
+export struct HotkeyItem {
+    id: string,
+    label: string,
+    keys: string,
+    has-binding: bool,
+    recording: bool,
+}
+
+component SettingsBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> is-danger: false;
+    callback clicked();
+
+    min-width: 0px;
+    height: 32px * Theme.ui-scale;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover
+        ? (is-danger ? Theme.danger : (active ? Theme.accent-hover : Theme.glass-control-hover))
+        : (active ? Theme.accent : Theme.glass-control);
+    border-width: 1px;
+    border-color: (active || (ta.has-hover && is-danger)) ? transparent : Theme.glass-hairline;
+    clip: true;
+    animate background { duration: 110ms; }
+
+    Text {
+        x: 6px;
+        width: max(0px, parent.width - 12px);
+        height: 100%;
+        text: root.label;
+        color: ta.has-hover && is-danger
+            ? #ffffff
+            : (active ? Theme.accent-fg : Theme.text-primary);
+        font-size: 12.5px * Theme.ui-scale;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SettingsInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> mono: false;
+    callback paste();
+    callback accepted();
+
+    height: 34px * Theme.ui-scale;
+    border-radius: Theme.radius-sm;
+    background: Theme.glass-well;
+    border-width: 1px;
+    border-color: ti.has-focus ? Theme.accent : Theme.glass-hairline;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 4px;
+        spacing: 6px;
+
+        ti := OpvsTextInput {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            preferred-width: 0px;
+            text <=> root.text;
+            placeholder: root.placeholder;
+            font-family: root.mono ? Theme.font-mono : Theme.font-ui;
+            font-size: 12px * Theme.ui-scale;
+            font-weight: 500;
+            accepted => { root.accepted(); }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 26px;
+                height: 26px;
+                border-radius: 6px;
+                background: p-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control;
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.clipboard;
+                    size: 13px;
+                    icon-color: p-ta.has-hover ? Theme.accent : Theme.text-muted;
+                }
+
+                p-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.paste(); }
+                }
+            }
+        }
+    }
+}
+
+component HotkeyBindRow inherits HorizontalLayout {
+    in property <string> desc;
+    in property <string> keys;
+    in property <bool> has-binding: false;
+    in property <bool> recording: false;
+    callback start-capture();
+    callback clear();
+
+    height: 30px * Theme.ui-scale;
+    spacing: 6px;
+
+    Text {
+        horizontal-stretch: 1;
+        min-width: 0px;
+        text: root.desc;
+        color: root.recording ? Theme.text-primary : Theme.text-muted;
+        font-size: 12.5px * Theme.ui-scale;
+        font-weight: root.recording ? 700 : 500;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    Rectangle {
+        horizontal-stretch: 0;
+        min-width: 68px * Theme.ui-scale;
+        height: 25px * Theme.ui-scale;
+        border-radius: 6px;
+        background: root.recording
+            ? Theme.accent
+            : (bind-ta.has-hover ? Theme.glass-control-hover : Theme.glass-well);
+        border-width: 1px;
+        border-color: root.recording
+            ? transparent
+            : (bind-ta.has-hover ? Theme.accent : Theme.glass-hairline);
+        animate background { duration: 110ms; }
+
+        HorizontalLayout {
+            padding-left: 8px;
+            padding-right: 8px;
+            alignment: center;
+
+            Text {
+                text: root.recording
+                    ? Tr.hk-press-key
+                    : (root.has-binding ? root.keys : Tr.hk-unassigned);
+                color: root.recording
+                    ? Theme.accent-fg
+                    : (root.has-binding ? Theme.text-primary : Theme.text-muted);
+                font-family: Theme.font-mono;
+                font-size: 11px * Theme.ui-scale;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+
+        bind-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.start-capture(); }
+        }
+    }
+
+    if root.has-binding && !root.recording: VerticalLayout {
+        horizontal-stretch: 0;
+        alignment: center;
+
+        Rectangle {
+            width: 24px * Theme.ui-scale;
+            height: 24px * Theme.ui-scale;
+            border-radius: 6px;
+            background: clr-ta.has-hover ? Theme.danger : Theme.glass-control;
+            animate background { duration: 110ms; }
+
+            PhIcon {
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+                glyph: Icons.close;
+                size: 11px * Theme.ui-scale;
+                icon-color: clr-ta.has-hover ? #ffffff : Theme.text-muted;
+            }
+
+            clr-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.clear(); }
+            }
+        }
+    }
+}
+
+component SectionHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> glyph;
+    in property <string> badge: "";
+    in property <bool> expanded: false;
+    callback clicked();
+
+    height: 41px * Theme.ui-scale;
+    background: hdr-ta.has-hover ? Theme.glass-card-hover : Theme.glass-card-hover.with-alpha(0.0);
+    animate background { duration: 110ms; }
+
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 9px;
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: root.glyph;
+                size: 16px * Theme.ui-scale;
+                filled: root.expanded;
+                icon-color: root.expanded ? Theme.accent : Theme.text-muted;
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.title;
+            color: Theme.text-primary;
+            font-size: 13px * Theme.ui-scale;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.badge != "": VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 20px * Theme.ui-scale;
+                border-radius: 6px;
+                background: root.expanded ? Theme.accent : Theme.glass-well;
+                border-width: 1px;
+                border-color: root.expanded ? transparent : Theme.glass-hairline;
+
+                HorizontalLayout {
+                    padding-left: 6px;
+                    padding-right: 6px;
+
+                    Text {
+                        text: root.badge;
+                        color: root.expanded ? Theme.accent-fg : Theme.text-muted;
+                        font-family: Theme.font-mono;
+                        font-size: 10.5px * Theme.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: root.expanded ? Icons.caret-up : Icons.caret-down;
+                size: 12px * Theme.ui-scale;
+                icon-color: root.expanded ? Theme.accent : Theme.text-muted;
+            }
+        }
+    }
+
+    hdr-ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component VoiceDevicePicker inherits Rectangle {
+    in property <string> title;
+    in property <string> glyph;
+    in property <string> current-label;
+    in property <[VoiceDeviceItem]> items: [];
+    in property <bool> expanded: false;
+    callback toggled();
+    callback selected(string);
+
+    property <float> open-t: root.expanded ? 1.0 : 0.0;
+    animate open-t {
+        duration: 240ms;
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+    }
+
+    border-radius: 8px;
+    background: Theme.glass-well;
+    border-width: 1px;
+    border-color: root.expanded ? Theme.accent : Theme.glass-hairline;
+    clip: true;
+    animate border-color { duration: 150ms; }
+
+    VerticalLayout {
+        spacing: 0px;
+
+        Rectangle {
+            vertical-stretch: 0;
+            height: 42px * Theme.ui-scale;
+            background: root.expanded
+                ? Theme.glass-card-open
+                : (hdr-ta.has-hover ? Theme.glass-card-hover : Theme.glass-card-hover.with-alpha(0.0));
+            animate background { duration: 110ms; }
+
+            HorizontalLayout {
+                padding-left: 9px;
+                padding-right: 9px;
+                spacing: 8px;
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    PhIcon {
+                        glyph: root.glyph;
+                        size: 15px * Theme.ui-scale;
+                        icon-color: root.expanded ? Theme.accent : Theme.text-muted;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    alignment: center;
+                    spacing: 1px;
+
+                    Text {
+                        min-width: 0px;
+                        text: root.title;
+                        color: Theme.text-muted;
+                        font-size: 11px * Theme.ui-scale;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        min-width: 0px;
+                        text: root.current-label != "" ? root.current-label : Tr.voice-system-default;
+                        color: Theme.text-primary;
+                        font-size: 12px * Theme.ui-scale;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    PhIcon {
+                        glyph: root.expanded ? Icons.caret-up : Icons.caret-down;
+                        size: 12px * Theme.ui-scale;
+                        icon-color: root.expanded ? Theme.accent : Theme.text-muted;
+                    }
+                }
+            }
+
+            hdr-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.toggled(); }
+            }
+        }
+
+        if root.expanded || root.open-t > 0.005: Rectangle {
+            vertical-stretch: 0;
+            height: 1px;
+            background: Theme.glass-hairline;
+            opacity: root.open-t;
+        }
+
+        if root.expanded || root.open-t > 0.005: Rectangle {
+            vertical-stretch: 0;
+            height: dev-list.preferred-height * root.open-t;
+            clip: true;
+            background: transparent;
+
+            dev-list := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: self.preferred-height;
+                padding: 5px;
+                spacing: 3px;
+                opacity: min(1.0, root.open-t * 1.25);
+
+                for dev in root.items: Rectangle {
+                    height: 31px * Theme.ui-scale;
+                    border-radius: 6px;
+                    background: dev.active
+                        ? Theme.accent
+                        : (dev-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control);
+                    border-width: 1px;
+                    border-color: dev.active ? transparent : Theme.glass-hairline;
+
+                    HorizontalLayout {
+                        padding-left: 9px;
+                        padding-right: 9px;
+
+                        Text {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            text: dev.label;
+                            color: dev.active ? Theme.accent-fg : Theme.text-primary;
+                            font-size: 12px * Theme.ui-scale;
+                            font-weight: dev.active ? 700 : 500;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+
+                    dev-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.selected(dev.id); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SettingsDrawer inherits Rectangle {
+    in-out property <int> open-section: -1; // -1=all closed, 0..10
+    property <int> voice-picker-open: 0; // 0=none, 1=input, 2=output
+    property <bool> palette-open: false;
+    property <float> palette-t: root.palette-open ? 1.0 : 0.0;
+    animate palette-t {
+        duration: 240ms;
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+    }
+
+    in property <[ModuleItem]> modules: [];
+    in property <[IndexedFolderItem]> indexed-folders: [];
+    in property <string> index-status-label: "";
+    in property <bool> index-scanning: false;
+    in property <int> index-total-files: 0;
+    in property <[SkinItem]> skins: [];
+    in property <[AccentItem]> accents: [];
+    in-out property <float> accent-hue: 38.0;
+    in-out property <float> accent-sat: 0.85;
+    in-out property <float> accent-val: 0.96;
+    in property <color> accent-hue-color: #ff9900;
+    in-out property <string> accent-hex: "#F5A623";
+    in property <bool> accent-is-custom: false;
+    in property <string> engine-badge: "libmpv";
+    in property <bool> debug-open: false;
+
+    in property <bool> web-active: false;
+    in property <bool> web-whitelisted: false;
+    in property <string> web-blocker: "builtin";
+    in property <string> web-stats-label: "";
+    in property <bool> web-busy: false;
+
+    in property <bool> voice-enabled: true;
+    in property <bool> voice-loopback: false;
+    in property <bool> voice-muted: false;
+    in property <bool> voice-deafened: false;
+    in property <bool> voice-speaking: false;
+    in property <float> voice-mic-level: 0.0;
+    in property <string> voice-input-name: "";
+    in property <string> voice-output-name: "";
+    in property <[VoiceDeviceItem]> voice-inputs: [];
+    in property <[VoiceDeviceItem]> voice-outputs: [];
+    in property <bool> voice-rnnoise: true;
+    in property <bool> voice-gate: true;
+    in property <int> voice-gate-db: -45;
+    in property <bool> voice-compressor: true;
+    in property <bool> voice-ducking: true;
+
+    in-out property <int> turn-mode: 0;
+    in-out property <string> turn-expressturn-user: "";
+    in-out property <string> turn-expressturn-pass: "";
+    in-out property <string> turn-cf-token-id: "";
+    in-out property <string> turn-cf-api-token: "";
+    in-out property <string> turn-custom-json: "";
+    in-out property <bool> turn-busy: false;
+    in-out property <string> turn-status: "";
+
+    in property <bool> desktop-minimize-to-tray: false;
+    in property <bool> desktop-start-with-windows: false;
+    in property <bool> desktop-start-minimized: false;
+    in property <bool> desktop-pause-on-minimize: false;
+    in property <bool> desktop-assoc-registered: false;
+    in property <string> storage-mode-badge: "";
+    in property <[HotkeyItem]> hotkeys: [];
+    in property <bool> hotkeys-is-default: true;
+
+    callback close();
+    callback hotkey-start-capture(string);
+    callback hotkey-cancel-capture();
+    callback hotkey-clear(string);
+    callback hotkey-reset-defaults();
+    callback desktop-toggle-minimize-to-tray();
+    callback desktop-toggle-start-with-windows();
+    callback desktop-toggle-start-minimized();
+    callback desktop-toggle-pause-on-minimize();
+    callback desktop-register-assocs();
+    callback desktop-unregister-assocs();
+    callback desktop-open-default-apps();
+    callback toggle-module(string);
+    callback index-add-folder();
+    callback index-remove-folder(int);
+    callback index-rescan();
+    callback web-select-blocker(string);
+    callback web-update-lists();
+    callback web-reload();
+    callback web-force-sync();
+    callback web-not-ad();
+    callback web-close();
+    callback web-open-app(string);
+    callback web-toggle-whitelist();
+    callback voice-toggle-test();
+    callback voice-toggle-mute();
+    callback voice-toggle-deafen();
+    callback voice-toggle-rnnoise();
+    callback voice-toggle-gate();
+    callback voice-step-gate-db(int);
+    callback voice-toggle-compressor();
+    callback voice-toggle-ducking();
+    callback voice-select-input(string);
+    callback voice-select-output(string);
+    callback voice-refresh-devices();
+    callback turn-apply(int, string, string, string, string, string);
+    callback paste-turn-field(string);
+    callback toggle-light-mode();
+    callback select-skin(string);
+    callback select-accent(string);
+    callback preview-custom-accent(float, float, float);
+    callback commit-custom-accent(float, float, float);
+    callback apply-accent-hex(string);
+    callback pick-skin-texture();
+    callback reload-skins();
+    callback language-changed(string);
+    callback toggle-debug();
+    callback copy-debug-dump();
+    callback user-activity();
+
+    background: Theme.bg-glass;
+    backdrop-blur: Theme.glass-blur;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.glass-rim;
+    clip: true;
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.55;
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 44px;
+        background: @linear-gradient(180deg, Theme.glass-sheen-top 0%, transparent 100%);
+    }
+
+    TouchArea {
+        changed mouse-x => { root.user-activity(); }
+        changed mouse-y => { root.user-activity(); }
+    }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        // Шапка панели Настроек
+        HorizontalLayout {
+            vertical-stretch: 0;
+            height: 32px;
+            spacing: 8px;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                PhIcon {
+                    glyph: Icons.settings;
+                    size: 18px;
+                    icon-color: Theme.accent;
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: Tr.tab-settings;
+                color: Theme.text-primary;
+                font-size: 15px * Theme.ui-scale;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 7px;
+                    background: cls-ta.has-hover ? Theme.glass-control-hover : transparent;
+
+                    PhIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.close;
+                        size: 15px;
+                        icon-color: Theme.text-muted;
+                    }
+
+                    cls-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 0;
+            height: 1px;
+            background: Theme.glass-hairline;
+        }
+
+        OpvsScrollView {
+            vertical-stretch: 1;
+            user-activity => { root.user-activity(); }
+
+            VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+
+                // 0. МОДУЛИ И ВЕБ-ПЛЕЕР
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 0 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 0 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-modules;
+                            glyph: Icons.stack;
+                            badge: root.web-blocker == "adguard" ? "AdGuard" : "AD";
+                            expanded: root.open-section == 0;
+                            clicked => { root.open-section = root.open-section == 0 ? -1 : 0; }
+                        }
+
+                        if root.open-section == 0: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 0: VerticalLayout {
+                            padding: 11px;
+                            spacing: 9px;
+
+                            for m in root.modules: HorizontalLayout {
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 2px;
+
+                                    Text {
+                                        text: m.name;
+                                        color: Theme.text-primary;
+                                        font-size: 13px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: m.description;
+                                        color: Theme.text-muted;
+                                        font-size: 12px * Theme.ui-scale;
+                                        font-weight: 500;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    SettingsBtn {
+                                        width: 62px * Theme.ui-scale;
+                                        height: 28px * Theme.ui-scale;
+                                        label: m.enabled ? Tr.on-label : Tr.off-label;
+                                        active: m.enabled;
+                                        clicked => { root.toggle-module(m.id); }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            Text {
+                                text: Tr.web-adblock-title;
+                                color: Theme.text-primary;
+                                font-size: 13px * Theme.ui-scale;
+                                font-weight: 700;
+                            }
+
+                            if root.web-stats-label != "": Text {
+                                text: root.web-stats-label;
+                                color: Theme.text-muted;
+                                font-family: Theme.font-mono;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 500;
+                                overflow: elide;
+                            }
+
+                            HorizontalLayout {
+                                height: 30px * Theme.ui-scale;
+                                spacing: 6px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 30px * Theme.ui-scale;
+                                    label: Tr.blocker-builtin;
+                                    active: root.web-blocker == "builtin";
+                                    clicked => { root.web-select-blocker("builtin"); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 30px * Theme.ui-scale;
+                                    label: root.web-busy ? Tr.loading-label : "AdGuard";
+                                    active: root.web-blocker == "adguard";
+                                    clicked => { root.web-select-blocker("adguard"); }
+                                }
+                            }
+
+                            SettingsBtn {
+                                height: 29px * Theme.ui-scale;
+                                label: root.web-busy ? Tr.updating-label : Tr.update-adblock;
+                                clicked => { root.web-update-lists(); }
+                            }
+
+                            Text {
+                                text: Tr.web-sites-title;
+                                color: Theme.text-muted;
+                                font-size: 12px * Theme.ui-scale;
+                                font-weight: 600;
+                            }
+
+                            HorizontalLayout {
+                                height: 29px * Theme.ui-scale;
+                                spacing: 5px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "YouTube";
+                                    clicked => { root.web-open-app("youtube"); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "Twitch";
+                                    clicked => { root.web-open-app("twitch"); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "Netflix";
+                                    clicked => { root.web-open-app("netflix"); }
+                                }
+                            }
+
+                            Text {
+                                text: Tr.webapps-title;
+                                color: Theme.text-muted;
+                                font-size: 12px * Theme.ui-scale;
+                                font-weight: 600;
+                            }
+
+                            HorizontalLayout {
+                                height: 29px * Theme.ui-scale;
+                                spacing: 5px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "Spotify";
+                                    clicked => { root.web-open-app("spotify"); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "YT Music";
+                                    clicked => { root.web-open-app("ytmusic"); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "SoundCloud";
+                                    clicked => { root.web-open-app("soundcloud"); }
+                                }
+                            }
+
+                            if root.web-active: SettingsBtn {
+                                height: 29px * Theme.ui-scale;
+                                label: root.web-whitelisted ? Tr.web-whitelist-on : Tr.web-whitelist-off;
+                                active: root.web-whitelisted;
+                                clicked => { root.web-toggle-whitelist(); }
+                            }
+
+                            if root.web-active: HorizontalLayout {
+                                height: 29px * Theme.ui-scale;
+                                spacing: 5px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: Tr.is-en ? "Reload" : "Обнов.";
+                                    clicked => { root.web-reload(); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: Tr.sync-short;
+                                    active: true;
+                                    clicked => { root.web-force-sync(); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "1x";
+                                    clicked => { root.web-not-ad(); }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: Tr.close-label;
+                                    is-danger: true;
+                                    clicked => { root.web-close(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 8. ВНЕШНИЕ ПЛАГИНЫ (LUAU)
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 8 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 8 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-plugins;
+                            glyph: Icons.terminal;
+                            badge: PluginsState.plugins.length > 0
+                                ? ("" + PluginsState.running-count + "/" + PluginsState.plugins.length)
+                                : "";
+                            expanded: root.open-section == 8;
+                            clicked => { root.open-section = root.open-section == 8 ? -1 : 8; }
+                        }
+
+                        if root.open-section == 8: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 8: VerticalLayout {
+                            padding: 11px;
+
+                            PluginsSection { }
+                        }
+                    }
+                }
+
+                // 7. ПАПКИ БИБЛИОТЕКИ И ЛОКАЛЬНЫЙ ИНДЕКСЕР
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 7 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 7 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-folders;
+                            glyph: Icons.folder-open;
+                            badge: root.index-scanning
+                                ? "..."
+                                : (root.index-total-files > 0 ? ("" + root.index-total-files) : "");
+                            expanded: root.open-section == 7;
+                            clicked => { root.open-section = root.open-section == 7 ? -1 : 7; }
+                        }
+
+                        if root.open-section == 7: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 7: VerticalLayout {
+                            padding: 11px;
+                            spacing: 8px;
+
+                            if root.index-status-label != "": Text {
+                                text: root.index-status-label;
+                                color: root.index-scanning ? Theme.accent : Theme.text-muted;
+                                font-family: Theme.font-mono;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                height: 30px * Theme.ui-scale;
+                                spacing: 6px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 30px * Theme.ui-scale;
+                                    label: Tr.folders-add;
+                                    active: true;
+                                    clicked => { root.index-add-folder(); }
+                                }
+
+                                SettingsBtn {
+                                    width: 92px * Theme.ui-scale;
+                                    height: 30px * Theme.ui-scale;
+                                    label: root.index-scanning ? Tr.folders-scanning : Tr.folders-rescan;
+                                    clicked => { root.index-rescan(); }
+                                }
+                            }
+
+                            if root.indexed-folders.length == 0: Text {
+                                text: Tr.folders-empty;
+                                color: Theme.text-muted;
+                                font-size: 12px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+
+                            for folder[idx] in root.indexed-folders: Rectangle {
+                                height: 46px * Theme.ui-scale;
+                                border-radius: 8px;
+                                background: Theme.glass-well;
+                                border-width: 1px;
+                                border-color: Theme.glass-hairline;
+
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 6px;
+                                    spacing: 8px;
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        alignment: center;
+                                        spacing: 2px;
+
+                                        Text {
+                                            text: folder.name;
+                                            color: Theme.text-primary;
+                                            font-size: 12.5px * Theme.ui-scale;
+                                            font-weight: 700;
+                                            overflow: elide;
+                                        }
+
+                                        Text {
+                                            text: folder.path;
+                                            color: Theme.text-muted;
+                                            font-family: Theme.font-mono;
+                                            font-size: 11px * Theme.ui-scale;
+                                            font-weight: 500;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+
+                                        Rectangle {
+                                            width: 26px;
+                                            height: 26px;
+                                            border-radius: 6px;
+                                            background: rm-ta.has-hover ? Theme.danger : Theme.glass-control;
+
+                                            PhIcon {
+                                                x: (parent.width - self.width) / 2;
+                                                y: (parent.height - self.height) / 2;
+                                                glyph: Icons.close;
+                                                size: 12px;
+                                                icon-color: rm-ta.has-hover ? #ffffff : Theme.text-muted;
+                                            }
+
+                                            rm-ta := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.index-remove-folder(idx); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1. ВОЙС И DSP
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 1 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 1 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-voice;
+                            glyph: Icons.mic;
+                            badge: root.voice-rnnoise ? "RNNoise" : "";
+                            expanded: root.open-section == 1;
+                            clicked => {
+                                root.voice-picker-open = 0;
+                                root.open-section = root.open-section == 1 ? -1 : 1;
+                            }
+                        }
+
+                        if root.open-section == 1: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 1: VerticalLayout {
+                            padding: 11px;
+                            spacing: 8px;
+
+                            if !root.voice-enabled: Text {
+                                text: Tr.voice-disabled;
+                                color: Theme.text-muted;
+                                font-size: 12.5px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+
+                            if root.voice-enabled: VerticalLayout {
+                                spacing: 8px;
+
+                                VoiceDevicePicker {
+                                    title: Tr.voice-input-label;
+                                    glyph: Icons.mic;
+                                    current-label: root.voice-input-name;
+                                    items: root.voice-inputs;
+                                    expanded: root.voice-picker-open == 1;
+                                    toggled => {
+                                        root.voice-picker-open = root.voice-picker-open == 1 ? 0 : 1;
+                                    }
+                                    selected(id) => {
+                                        root.voice-picker-open = 0;
+                                        root.voice-select-input(id);
+                                    }
+                                }
+
+                                VoiceDevicePicker {
+                                    title: Tr.voice-output-label;
+                                    glyph: Icons.music;
+                                    current-label: root.voice-output-name;
+                                    items: root.voice-outputs;
+                                    expanded: root.voice-picker-open == 2;
+                                    toggled => {
+                                        root.voice-picker-open = root.voice-picker-open == 2 ? 0 : 2;
+                                    }
+                                    selected(id) => {
+                                        root.voice-picker-open = 0;
+                                        root.voice-select-output(id);
+                                    }
+                                }
+
+                                SettingsBtn {
+                                    height: 28px * Theme.ui-scale;
+                                    label: Tr.refresh-label;
+                                    clicked => {
+                                        root.voice-picker-open = 0;
+                                        root.voice-refresh-devices();
+                                    }
+                                }
+
+                                mic-meter := Rectangle {
+                                    height: 7px;
+                                    border-radius: 3.5px;
+                                    background: Theme.glass-well;
+                                    clip: true;
+
+                                    Rectangle {
+                                        x: 0;
+                                        y: 0;
+                                        height: parent.height;
+                                        width: mic-meter.width * min(1.0, max(0.0, root.voice-mic-level));
+                                        border-radius: 3.5px;
+                                        background: root.voice-muted ? Theme.danger : Theme.accent;
+                                        animate width { duration: 45ms; }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px * Theme.ui-scale;
+                                    spacing: 6px;
+
+                                    SettingsBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px * Theme.ui-scale;
+                                        label: root.voice-loopback ? Tr.voice-stop : Tr.voice-test;
+                                        active: root.voice-loopback;
+                                        clicked => { root.voice-toggle-test(); }
+                                    }
+
+                                    SettingsBtn {
+                                        width: 68px * Theme.ui-scale;
+                                        height: 30px * Theme.ui-scale;
+                                        label: root.voice-muted ? Tr.voice-muted : Tr.voice-mic;
+                                        is-danger: root.voice-muted;
+                                        clicked => { root.voice-toggle-mute(); }
+                                    }
+
+                                    SettingsBtn {
+                                        width: 78px * Theme.ui-scale;
+                                        height: 30px * Theme.ui-scale;
+                                        label: Tr.voice-deaf;
+                                        is-danger: root.voice-deafened;
+                                        clicked => { root.voice-toggle-deafen(); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px * Theme.ui-scale;
+                                    spacing: 6px;
+
+                                    SettingsBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px * Theme.ui-scale;
+                                        label: "RNNoise";
+                                        active: root.voice-rnnoise;
+                                        clicked => { root.voice-toggle-rnnoise(); }
+                                    }
+
+                                    SettingsBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px * Theme.ui-scale;
+                                        label: Tr.voice-compressor;
+                                        active: root.voice-compressor;
+                                        clicked => { root.voice-toggle-compressor(); }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px * Theme.ui-scale;
+                                    spacing: 6px;
+
+                                    SettingsBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px * Theme.ui-scale;
+                                        label: "Gate " + root.voice-gate-db + " dB";
+                                        active: root.voice-gate;
+                                        clicked => { root.voice-toggle-gate(); }
+                                    }
+
+                                    SettingsBtn {
+                                        width: 34px * Theme.ui-scale;
+                                        height: 30px * Theme.ui-scale;
+                                        label: "-";
+                                        clicked => { root.voice-step-gate-db(-5); }
+                                    }
+
+                                    SettingsBtn {
+                                        width: 34px * Theme.ui-scale;
+                                        height: 30px * Theme.ui-scale;
+                                        label: "+";
+                                        clicked => { root.voice-step-gate-db(5); }
+                                    }
+                                }
+
+                                SettingsBtn {
+                                    height: 30px * Theme.ui-scale;
+                                    label: Tr.voice-ducking;
+                                    active: root.voice-ducking;
+                                    clicked => { root.voice-toggle-ducking(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 2. СЕТЬ И TURN
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 2 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 2 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-network;
+                            glyph: Icons.globe;
+                            badge: root.turn-mode == 0 ? "AUTO" : (root.turn-mode == 1 ? "Express" : (root.turn-mode == 2 ? "CF" : "JSON"));
+                            expanded: root.open-section == 2;
+                            clicked => { root.open-section = root.open-section == 2 ? -1 : 2; }
+                        }
+
+                        if root.open-section == 2: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 2: VerticalLayout {
+                            padding: 11px;
+                            spacing: 8px;
+
+                            if root.turn-status != "": Text {
+                                text: root.turn-status;
+                                color: Theme.accent;
+                                font-family: Theme.font-mono;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+
+                            HorizontalLayout {
+                                height: 29px * Theme.ui-scale;
+                                spacing: 5px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: Tr.turn-default;
+                                    active: root.turn-mode == 0;
+                                    clicked => { root.turn-mode = 0; }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "Express";
+                                    active: root.turn-mode == 1;
+                                    clicked => { root.turn-mode = 1; }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                height: 29px * Theme.ui-scale;
+                                spacing: 5px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "Cloudflare";
+                                    active: root.turn-mode == 2;
+                                    clicked => { root.turn-mode = 2; }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 29px * Theme.ui-scale;
+                                    label: "Custom JSON";
+                                    active: root.turn-mode == 3;
+                                    clicked => { root.turn-mode = 3; }
+                                }
+                            }
+
+                            if root.turn-mode == 0: Text {
+                                text: Tr.turn-default-hint;
+                                color: Theme.text-muted;
+                                font-size: 12px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+
+                            if root.turn-mode == 1: VerticalLayout {
+                                spacing: 6px;
+
+                                SettingsInput {
+                                    mono: true;
+                                    text <=> root.turn-expressturn-user;
+                                    placeholder: "ExpressTURN Username";
+                                    paste => { root.paste-turn-field("expressturn_user"); }
+                                }
+
+                                SettingsInput {
+                                    mono: true;
+                                    text <=> root.turn-expressturn-pass;
+                                    placeholder: "ExpressTURN Password";
+                                    paste => { root.paste-turn-field("expressturn_pass"); }
+                                }
+                            }
+
+                            if root.turn-mode == 2: VerticalLayout {
+                                spacing: 6px;
+
+                                SettingsInput {
+                                    mono: true;
+                                    text <=> root.turn-cf-token-id;
+                                    placeholder: "Cloudflare TURN Token ID";
+                                    paste => { root.paste-turn-field("cf_token_id"); }
+                                }
+
+                                SettingsInput {
+                                    mono: true;
+                                    text <=> root.turn-cf-api-token;
+                                    placeholder: "Cloudflare API Token";
+                                    paste => { root.paste-turn-field("cf_api_token"); }
+                                }
+                            }
+
+                            if root.turn-mode == 3: SettingsInput {
+                                mono: true;
+                                text <=> root.turn-custom-json;
+                                placeholder: "[{\"urls\":\"turn:host:3478\",...}]";
+                                paste => { root.paste-turn-field("custom_json"); }
+                            }
+
+                            SettingsBtn {
+                                height: 32px * Theme.ui-scale;
+                                label: root.turn-busy ? Tr.turn-applying : Tr.turn-apply;
+                                active: true;
+                                clicked => {
+                                    if (!root.turn-busy) {
+                                        root.turn-apply(
+                                            root.turn-mode,
+                                            root.turn-expressturn-user,
+                                            root.turn-expressturn-pass,
+                                            root.turn-cf-token-id,
+                                            root.turn-cf-api-token,
+                                            root.turn-custom-json,
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 3. СКИНЫ И ТЕМЫ
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 3 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 3 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-skins;
+                            glyph: Icons.palette;
+                            badge: Theme.is-light ? Tr.theme-light : Tr.theme-dark;
+                            expanded: root.open-section == 3;
+                            clicked => { root.open-section = root.open-section == 3 ? -1 : 3; }
+                        }
+
+                        if root.open-section == 3: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 3: VerticalLayout {
+                            padding: 11px;
+                            spacing: 10px;
+
+                            HorizontalLayout {
+                                height: 30px * Theme.ui-scale;
+                                spacing: 6px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 30px * Theme.ui-scale;
+                                    label: Tr.theme-dark;
+                                    active: !Theme.is-light;
+                                    clicked => {
+                                        if (Theme.is-light) { root.toggle-light-mode(); }
+                                    }
+                                }
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 30px * Theme.ui-scale;
+                                    label: Tr.theme-light;
+                                    active: Theme.is-light;
+                                    clicked => {
+                                        if (!Theme.is-light) { root.toggle-light-mode(); }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: Tr.accent-title;
+                                    color: Theme.text-muted;
+                                    font-size: 12px * Theme.ui-scale;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+
+                                Text {
+                                    horizontal-stretch: 0;
+                                    text: root.accent-hex;
+                                    color: Theme.accent;
+                                    font-family: Theme.font-mono;
+                                    font-size: 11px * Theme.ui-scale;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            // Адаптивная сетка сочных акцентов + кнопка встроенной палитры
+                            acc-grid := Rectangle {
+                                property <length> sw: 28px;
+                                property <length> gap: 8px;
+                                property <int> cols: max(5, Math.floor((max(180px, self.width) + self.gap) / (self.sw + self.gap)));
+                                property <int> total: root.accents.length + 1;
+                                property <int> rows: Math.floor((self.total + self.cols - 1) / self.cols);
+
+                                height: max(30px, self.rows * self.sw + max(0, self.rows - 1) * self.gap);
+                                background: transparent;
+
+                                for acc[idx] in root.accents: Rectangle {
+                                    property <int> r: Math.floor(idx / acc-grid.cols);
+                                    property <int> c: idx - self.r * acc-grid.cols;
+
+                                    x: self.c * (acc-grid.sw + acc-grid.gap);
+                                    y: self.r * (acc-grid.sw + acc-grid.gap);
+                                    width: acc-grid.sw;
+                                    height: acc-grid.sw;
+                                    border-radius: acc-grid.sw / 2;
+                                    background: acc.swatch;
+                                    border-width: acc.active ? 3px : 1px;
+                                    border-color: acc.active ? Theme.text-primary : Theme.glass-hairline;
+
+                                    TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.select-accent(acc.id); }
+                                    }
+                                }
+
+                                // Кнопка раскрытия произвольной HSV/HEX палитры
+                                Rectangle {
+                                    property <int> p-idx: root.accents.length;
+                                    property <int> r: Math.floor(self.p-idx / acc-grid.cols);
+                                    property <int> c: self.p-idx - self.r * acc-grid.cols;
+
+                                    x: self.c * (acc-grid.sw + acc-grid.gap);
+                                    y: self.r * (acc-grid.sw + acc-grid.gap);
+                                    width: acc-grid.sw;
+                                    height: acc-grid.sw;
+                                    border-radius: acc-grid.sw / 2;
+                                    background: @linear-gradient(135deg, #ff1493 0%, #f5a623 36%, #00d4ff 70%, #8b3dff 100%);
+                                    border-width: (root.palette-open || root.accent-is-custom) ? 3px : 1px;
+                                    border-color: (root.palette-open || root.accent-is-custom)
+                                        ? Theme.text-primary
+                                        : Theme.glass-hairline;
+
+                                    Rectangle {
+                                        x: 3px;
+                                        y: 3px;
+                                        width: parent.width - 6px;
+                                        height: parent.height - 6px;
+                                        border-radius: self.width / 2;
+                                        background: root.palette-open
+                                            ? Theme.accent
+                                            : (pal-ta.has-hover ? Theme.surface-hover : Theme.bg-bar);
+
+                                        PhIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            glyph: Icons.palette;
+                                            size: 13px;
+                                            filled: root.palette-open || root.accent-is-custom;
+                                            icon-color: root.palette-open ? Theme.accent-fg : Theme.text-primary;
+                                        }
+                                    }
+
+                                    pal-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.palette-open = !root.palette-open; }
+                                    }
+                                }
+                            }
+
+                            // Плавно выдвигаемая HSV / HEX палитра
+                            if root.palette-open || root.palette-t > 0.005: Rectangle {
+                                height: pal-box.preferred-height * root.palette-t;
+                                border-radius: Theme.radius-sm;
+                                background: Theme.glass-well;
+                                border-width: 1px;
+                                border-color: Theme.accent;
+                                clip: true;
+
+                                pal-box := VerticalLayout {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: parent.width;
+                                    height: self.preferred-height;
+                                    padding: 9px;
+                                    spacing: 8px;
+                                    opacity: min(1.0, root.palette-t * 1.25);
+
+                                    // Квадрат насыщенности (X) и яркости (Y)
+                                    Rectangle {
+                                        height: 122px;
+                                        border-radius: 6px;
+                                        background: @linear-gradient(90deg, #ffffff 0%, root.accent-hue-color 100%);
+                                        border-width: 1px;
+                                        border-color: Theme.glass-hairline;
+                                        clip: true;
+
+                                        Rectangle {
+                                            width: 100%;
+                                            height: 100%;
+                                            background: @linear-gradient(180deg, #00000000 0%, #000000ff 100%);
+                                        }
+
+                                        // Прицел
+                                        Rectangle {
+                                            width: 14px;
+                                            height: 14px;
+                                            border-radius: 7px;
+                                            x: max(0px, min(parent.width - self.width,
+                                                parent.width * min(1.0, max(0.0, root.accent-sat)) - self.width / 2));
+                                            y: max(0px, min(parent.height - self.height,
+                                                parent.height * (1.0 - min(1.0, max(0.0, root.accent-val))) - self.height / 2));
+                                            background: Theme.accent;
+                                            border-width: 2px;
+                                            border-color: #ffffff;
+                                        }
+
+                                        TouchArea {
+                                            mouse-cursor: pointer;
+                                            pointer-event(ev) => {
+                                                if (ev.button == PointerEventButton.left) {
+                                                    let s = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                                                    let v = min(1.0, max(0.0, 1.0 - self.mouse-y / max(1px, self.height)));
+                                                    if (ev.kind == PointerEventKind.down) {
+                                                        root.accent-sat = s;
+                                                        root.accent-val = v;
+                                                        root.preview-custom-accent(root.accent-hue, s, v);
+                                                    } else if (ev.kind == PointerEventKind.up) {
+                                                        root.accent-sat = s;
+                                                        root.accent-val = v;
+                                                        root.commit-custom-accent(root.accent-hue, s, v);
+                                                    }
+                                                }
+                                            }
+                                            moved => {
+                                                if (self.pressed) {
+                                                    let s = min(1.0, max(0.0, self.mouse-x / max(1px, self.width)));
+                                                    let v = min(1.0, max(0.0, 1.0 - self.mouse-y / max(1px, self.height)));
+                                                    root.accent-sat = s;
+                                                    root.accent-val = v;
+                                                    root.preview-custom-accent(root.accent-hue, s, v);
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Полоска оттенка (Hue 0..360)
+                                    Rectangle {
+                                        height: 16px;
+                                        border-radius: 8px;
+                                        background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.6%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.6%, #ff00ff 83.3%, #ff0000 100%);
+                                        border-width: 1px;
+                                        border-color: Theme.glass-hairline;
+
+                                        Rectangle {
+                                            width: 14px;
+                                            height: 14px;
+                                            border-radius: 7px;
+                                            y: 1px;
+                                            x: max(1px, min(parent.width - self.width - 1px,
+                                                parent.width * min(1.0, max(0.0, root.accent-hue / 360.0)) - self.width / 2));
+                                            background: root.accent-hue-color;
+                                            border-width: 2px;
+                                            border-color: #ffffff;
+                                        }
+
+                                        TouchArea {
+                                            mouse-cursor: pointer;
+                                            pointer-event(ev) => {
+                                                if (ev.button == PointerEventButton.left) {
+                                                    let h = min(360.0, max(0.0, (self.mouse-x / max(1px, self.width)) * 360.0));
+                                                    if (ev.kind == PointerEventKind.down) {
+                                                        root.accent-hue = h;
+                                                        root.preview-custom-accent(h, root.accent-sat, root.accent-val);
+                                                    } else if (ev.kind == PointerEventKind.up) {
+                                                        root.accent-hue = h;
+                                                        root.commit-custom-accent(h, root.accent-sat, root.accent-val);
+                                                    }
+                                                }
+                                            }
+                                            moved => {
+                                                if (self.pressed) {
+                                                    let h = min(360.0, max(0.0, (self.mouse-x / max(1px, self.width)) * 360.0));
+                                                    root.accent-hue = h;
+                                                    root.preview-custom-accent(h, root.accent-sat, root.accent-val);
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Поле HEX (#RRGGBB) + живой свотч + OK
+                                    HorizontalLayout {
+                                        height: 30px * Theme.ui-scale;
+                                        spacing: 6px;
+
+                                        VerticalLayout {
+                                            horizontal-stretch: 0;
+                                            alignment: center;
+
+                                            Rectangle {
+                                                width: 24px;
+                                                height: 24px;
+                                                border-radius: 6px;
+                                                background: Theme.accent;
+                                                border-width: 1px;
+                                                border-color: Theme.glass-hairline;
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            border-radius: Theme.radius-sm;
+                                            background: Theme.glass-control;
+                                            border-width: 1px;
+                                            border-color: hex-in.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                                            HorizontalLayout {
+                                                padding-left: 8px;
+                                                padding-right: 8px;
+
+                                                hex-in := OpvsTextInput {
+                                                    horizontal-stretch: 1;
+                                                    min-width: 0px;
+                                                    preferred-width: 0px;
+                                                    text <=> root.accent-hex;
+                                                    placeholder: "#E11D48";
+                                                    font-family: Theme.font-mono;
+                                                    font-size: 12px * Theme.ui-scale;
+                                                    font-weight: 700;
+                                                    accepted => { root.apply-accent-hex(root.accent-hex); }
+                                                }
+                                            }
+                                        }
+
+                                        SettingsBtn {
+                                            width: 48px * Theme.ui-scale;
+                                            height: 30px * Theme.ui-scale;
+                                            label: "OK";
+                                            active: true;
+                                            clicked => { root.apply-accent-hex(root.accent-hex); }
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                height: 30px * Theme.ui-scale;
+                                spacing: 6px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    height: 30px * Theme.ui-scale;
+                                    label: Tr.add-texture;
+                                    clicked => { root.pick-skin-texture(); }
+                                }
+
+                                SettingsBtn {
+                                    width: 88px * Theme.ui-scale;
+                                    height: 30px * Theme.ui-scale;
+                                    label: Tr.refresh-label;
+                                    clicked => { root.reload-skins(); }
+                                }
+                            }
+
+                            for skin in root.skins: Rectangle {
+                                height: 52px * Theme.ui-scale;
+                                border-radius: 8px;
+                                background: skin.active
+                                    ? Theme.accent
+                                    : (sk-ta.has-hover ? Theme.glass-control-hover : Theme.glass-well);
+                                border-width: 1px;
+                                border-color: skin.active ? transparent : Theme.glass-hairline;
+
+                                sk-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.select-skin(skin.id); }
+                                }
+
+                                VerticalLayout {
+                                    padding-left: 11px;
+                                    padding-right: 11px;
+                                    alignment: center;
+                                    spacing: 2px;
+
+                                    Text {
+                                        text: skin.name;
+                                        color: skin.active ? Theme.accent-fg : Theme.text-primary;
+                                        font-size: 13px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: skin.subtitle;
+                                        color: skin.active ? Theme.accent-fg : Theme.text-muted;
+                                        font-size: 11.5px * Theme.ui-scale;
+                                        font-weight: 500;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: Tr.skins-hint;
+                                color: Theme.text-muted;
+                                font-family: Theme.font-mono;
+                                font-size: 11px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // 9. СИСТЕМА И ОКНО (WINDOWS)
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 9 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 9 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-system;
+                            glyph: Icons.settings;
+                            badge: root.storage-mode-badge;
+                            expanded: root.open-section == 9;
+                            clicked => { root.open-section = root.open-section == 9 ? -1 : 9; }
+                        }
+
+                        if root.open-section == 9: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 9: VerticalLayout {
+                            padding: 11px;
+                            spacing: 9px;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 2px;
+
+                                    Text {
+                                        text: Tr.sys-tray-title;
+                                        color: Theme.text-primary;
+                                        font-size: 13px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: Tr.sys-tray-desc;
+                                        color: Theme.text-muted;
+                                        font-size: 12px * Theme.ui-scale;
+                                        font-weight: 500;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    SettingsBtn {
+                                        width: 62px * Theme.ui-scale;
+                                        height: 28px * Theme.ui-scale;
+                                        label: root.desktop-minimize-to-tray ? Tr.on-label : Tr.off-label;
+                                        active: root.desktop-minimize-to-tray;
+                                        clicked => { root.desktop-toggle-minimize-to-tray(); }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 2px;
+
+                                    Text {
+                                        text: Tr.sys-autostart-title;
+                                        color: Theme.text-primary;
+                                        font-size: 13px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: Tr.sys-autostart-desc;
+                                        color: Theme.text-muted;
+                                        font-size: 12px * Theme.ui-scale;
+                                        font-weight: 500;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    SettingsBtn {
+                                        width: 62px * Theme.ui-scale;
+                                        height: 28px * Theme.ui-scale;
+                                        label: root.desktop-start-with-windows ? Tr.on-label : Tr.off-label;
+                                        active: root.desktop-start-with-windows;
+                                        clicked => { root.desktop-toggle-start-with-windows(); }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 2px;
+
+                                    Text {
+                                        text: Tr.sys-start-min-title;
+                                        color: Theme.text-primary;
+                                        font-size: 13px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: Tr.sys-start-min-desc;
+                                        color: Theme.text-muted;
+                                        font-size: 12px * Theme.ui-scale;
+                                        font-weight: 500;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    SettingsBtn {
+                                        width: 62px * Theme.ui-scale;
+                                        height: 28px * Theme.ui-scale;
+                                        label: root.desktop-start-minimized ? Tr.on-label : Tr.off-label;
+                                        active: root.desktop-start-minimized;
+                                        clicked => { root.desktop-toggle-start-minimized(); }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    alignment: center;
+                                    spacing: 2px;
+
+                                    Text {
+                                        text: Tr.sys-pause-min-title;
+                                        color: Theme.text-primary;
+                                        font-size: 13px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: Tr.sys-pause-min-desc;
+                                        color: Theme.text-muted;
+                                        font-size: 12px * Theme.ui-scale;
+                                        font-weight: 500;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    SettingsBtn {
+                                        width: 62px * Theme.ui-scale;
+                                        height: 28px * Theme.ui-scale;
+                                        label: root.desktop-pause-on-minimize ? Tr.on-label : Tr.off-label;
+                                        active: root.desktop-pause-on-minimize;
+                                        clicked => { root.desktop-toggle-pause-on-minimize(); }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+
+                                Text {
+                                    text: Tr.sys-assoc-title;
+                                    color: Theme.text-primary;
+                                    font-size: 13px * Theme.ui-scale;
+                                    font-weight: 700;
+                                }
+
+                                Text {
+                                    text: Tr.sys-assoc-desc;
+                                    color: Theme.text-muted;
+                                    font-size: 12px * Theme.ui-scale;
+                                    font-weight: 500;
+                                    wrap: word-wrap;
+                                }
+
+                                HorizontalLayout {
+                                    height: 30px * Theme.ui-scale;
+                                    spacing: 6px;
+
+                                    SettingsBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px * Theme.ui-scale;
+                                        label: root.desktop-assoc-registered
+                                            ? Tr.sys-assoc-update
+                                            : Tr.sys-assoc-register;
+                                        active: root.desktop-assoc-registered;
+                                        clicked => { root.desktop-register-assocs(); }
+                                    }
+
+                                    SettingsBtn {
+                                        horizontal-stretch: 1;
+                                        height: 30px * Theme.ui-scale;
+                                        label: Tr.sys-assoc-default-apps;
+                                        clicked => { root.desktop-open-default-apps(); }
+                                    }
+                                }
+
+                                if root.desktop-assoc-registered: SettingsBtn {
+                                    height: 29px * Theme.ui-scale;
+                                    label: Tr.sys-assoc-remove;
+                                    is-danger: true;
+                                    clicked => { root.desktop-unregister-assocs(); }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.glass-hairline;
+                            }
+
+                            Text {
+                                text: Tr.sys-portable-hint;
+                                color: Theme.text-muted;
+                                font-family: Theme.font-mono;
+                                font-size: 11px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // 10. ОБНОВЛЕНИЯ И КАТАЛОГ
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 10 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 10 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-updates;
+                            glyph: Icons.download;
+                            badge: (UpdatesState.has-update || UpdatesState.ready-to-apply)
+                                ? ("v" + UpdatesState.available-version)
+                                : ("v" + UpdatesState.current-version);
+                            expanded: root.open-section == 10;
+                            clicked => { root.open-section = root.open-section == 10 ? -1 : 10; }
+                        }
+
+                        if root.open-section == 10: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 10: VerticalLayout {
+                            padding: 11px;
+
+                            UpdatesCatalogSection { }
+                        }
+                    }
+                }
+
+                // 4. ЯЗЫК RU / EN
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 4 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 4 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-language;
+                            glyph: Icons.chat;
+                            badge: Tr.is-en ? "EN" : "RU";
+                            expanded: root.open-section == 4;
+                            clicked => { root.open-section = root.open-section == 4 ? -1 : 4; }
+                        }
+
+                        if root.open-section == 4: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 4: HorizontalLayout {
+                            padding: 11px;
+                            spacing: 8px;
+
+                            SettingsBtn {
+                                horizontal-stretch: 1;
+                                label: "Русский";
+                                active: !Tr.is-en;
+                                clicked => {
+                                    Tr.lang = "ru";
+                                    root.language-changed("ru");
+                                }
+                            }
+
+                            SettingsBtn {
+                                horizontal-stretch: 1;
+                                label: "English";
+                                active: Tr.is-en;
+                                clicked => {
+                                    Tr.lang = "en";
+                                    root.language-changed("en");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 5. ГОРЯЧИЕ КЛАВИШИ
+                                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 5 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 5 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-hotkeys;
+                            glyph: Icons.sliders;
+                            badge: root.hotkeys-is-default ? "" : "CUSTOM";
+                            expanded: root.open-section == 5;
+                            clicked => {
+                                if (root.open-section == 5) {
+                                    root.hotkey-cancel-capture();
+                                    root.open-section = -1;
+                                } else {
+                                    root.open-section = 5;
+                                }
+                            }
+                        }
+
+                        if root.open-section == 5: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 5: VerticalLayout {
+                            padding: 11px;
+                            spacing: 6px;
+
+                            Text {
+                                text: Tr.hk-hint;
+                                color: Theme.text-muted;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+
+                            for hk in root.hotkeys: HotkeyBindRow {
+                                desc: hk.label;
+                                keys: hk.keys;
+                                has-binding: hk.has-binding;
+                                recording: hk.recording;
+                                start-capture => { root.hotkey-start-capture(hk.id); }
+                                clear => { root.hotkey-clear(hk.id); }
+                            }
+
+                            if !root.hotkeys-is-default: SettingsBtn {
+                                height: 29px * Theme.ui-scale;
+                                label: Tr.hk-reset-all;
+                                clicked => { root.hotkey-reset-defaults(); }
+                            }
+                        }
+                    }
+                }
+
+                // 6. ДИАГНОСТИКА (F12)
+                Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: root.open-section == 6 ? Theme.glass-card-open : Theme.glass-card;
+                    border-width: 1px;
+                    border-color: root.open-section == 6 ? Theme.accent : Theme.glass-hairline;
+                    clip: true;
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        SectionHeader {
+                            title: Tr.sec-debug;
+                            glyph: Icons.terminal;
+                            badge: root.engine-badge;
+                            expanded: root.open-section == 6;
+                            clicked => { root.open-section = root.open-section == 6 ? -1 : 6; }
+                        }
+
+                        if root.open-section == 6: Rectangle {
+                            height: 1px;
+                            background: Theme.glass-hairline;
+                        }
+
+                        if root.open-section == 6: VerticalLayout {
+                            padding: 11px;
+                            spacing: 8px;
+
+                            Text {
+                                text: Tr.engine-prefix + root.engine-badge;
+                                color: Theme.text-muted;
+                                font-family: Theme.font-mono;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 500;
+                            }
+
+                            HorizontalLayout {
+                                height: 32px * Theme.ui-scale;
+                                spacing: 6px;
+
+                                SettingsBtn {
+                                    horizontal-stretch: 1;
+                                    label: Tr.debugger-btn;
+                                    active: root.debug-open;
+                                    clicked => { root.toggle-debug(); }
+                                }
+
+                                SettingsBtn {
+                                    width: 110px * Theme.ui-scale;
+                                    label: Tr.copy-dump-btn;
+                                    clicked => { root.copy-debug-dump(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

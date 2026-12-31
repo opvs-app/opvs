@@ -1,0 +1,2156 @@
+import { Theme } from "themes/default.slint";
+import { Tr } from "i18n.slint";
+import { Icons, PhIcon } from "components/icons.slint";
+import { TextEditBridge } from "components/text_input.slint";
+import { TopBar } from "components/top_bar.slint";
+import { PluginTaskBar } from "components/plugin_task_bar.slint";
+import {
+    OmniboxPopup,
+    OmniboxResultItem,
+} from "components/omnibox_popup.slint";
+import { PlayerBar } from "components/player_bar.slint";
+import {
+    AudioStage,
+    SignalPathPopover,
+    SignalStageItem,
+} from "components/audio_stage.slint";
+import {
+    PlaylistState,
+    PlaylistWindow,
+    PlaylistTabItem,
+    PlaylistTrackItem,
+} from "components/playlist_window.slint";
+import {
+    SettingsDrawer,
+    ModuleItem,
+    IndexedFolderItem,
+    SkinItem,
+    AccentItem,
+    VoiceDeviceItem,
+    HotkeyItem,
+} from "components/settings_drawer.slint";
+import {
+    PluginsState,
+    PluginItem,
+    PluginSettingItem,
+    PluginSettingOptionItem,
+    PluginPillMenuRow,
+} from "components/plugins_section.slint";
+import {
+    RightPanel,
+    TrackItem,
+    ChapterItem,
+} from "components/right_panel.slint";
+import { RoomCard } from "components/room_card.slint";
+import { ChatToastWindow } from "components/chat_toast_window.slint";
+import {
+    ChatDrawer,
+    PartyPeerItem,
+    PartyChatItem,
+} from "components/chat_drawer.slint";
+import {
+    LibraryView,
+    LibraryItem,
+    FolderTreeItem,
+} from "views/library_view.slint";
+import { DebugWindow, DebugLogItem } from "components/debug_overlay.slint";
+import {
+    ControlState,
+    ControlPanelContent,
+    ControlWindow,
+    AudioDeviceItem,
+    AutoEqItem,
+    AutoEqCatalogItem,
+} from "components/control_window.slint";
+import { WebLauncher, WebBookmarkItem } from "components/web_launcher.slint";
+import {
+    UpdatesState,
+    CatalogItem,
+} from "components/updates_catalog_section.slint";
+
+export {
+    Theme,
+    Tr,
+    TextEditBridge,
+    UpdatesState,
+    CatalogItem,
+    ControlState,
+    ControlWindow,
+    PlaylistState,
+    PlaylistWindow,
+    DebugWindow,
+    ChatToastWindow,
+    PlaylistTabItem,
+    PlaylistTrackItem,
+    AudioDeviceItem,
+    AutoEqItem,
+    AutoEqCatalogItem,
+    SignalStageItem,
+    OmniboxResultItem,
+    WebBookmarkItem,
+    ModuleItem,
+    PluginsState,
+    PluginItem,
+    PluginSettingItem,
+    PluginSettingOptionItem,
+    PluginPillMenuRow,
+    IndexedFolderItem,
+    SkinItem,
+    AccentItem,
+    VoiceDeviceItem,
+    HotkeyItem,
+    TrackItem,
+    ChapterItem,
+    LibraryItem,
+    FolderTreeItem,
+    PartyPeerItem,
+    PartyChatItem,
+    DebugLogItem,
+}
+component OpenFileBtn inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+
+    height: 36px * Theme.ui-scale;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover ? Theme.surface-hover : Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    animate background { duration: 110ms; }
+
+    Text {
+        text: root.label;
+        color: Theme.text-primary;
+        font-size: 13px * Theme.ui-scale;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "OPVS";
+    preferred-width: 1180px;
+    preferred-height: 700px;
+    min-width: 380px;
+    min-height: 220px;
+    no-frame: true;
+    always-on-top: root.is-pinned;
+    background: transparent;
+    default-font-family: Theme.font-ui;
+    default-font-size: 13.5px * Theme.ui-scale;
+    forward-focus: key-handler;
+
+    property <float> auto-ui-scale: root.is-mini ? 0.90 : 1.0;
+
+    init => {
+        Theme.ui-scale = root.auto-ui-scale;
+        Theme.dcomp-glass-active = root.transparent-canvas;
+    }
+    changed auto-ui-scale => { Theme.ui-scale = root.auto-ui-scale; }
+    changed transparent-canvas => { Theme.dcomp-glass-active = root.transparent-canvas; }
+
+    in-out property <int> active-nav: 0; // 0=Player, 1=Library, 2=Home
+    in-out property <bool> omnibox-open: false;
+    in-out property <bool> omnibox-busy: false;
+    in-out property <[OmniboxResultItem]> omnibox-items: [];
+    in-out property <string> omnibox-provider-label: Tr.omni-all;
+    in-out property <string> omnibox-provider-icon: "search";
+    in-out property <bool> omnibox-provider-active: false;
+    in-out property <string> omnibox-placeholder: Tr.omni-placeholder-all;
+    in-out property <bool> adblock-enabled: true;
+    in-out property <bool> is-playing: false;
+    in-out property <bool> is-stopped: false;
+    in-out property <bool> has-video: false;
+    in-out property <bool> is-audio-mode: false;
+    in-out property <string> media-title: "OPVS";
+    in-out property <string> status-text: Tr.idle-subtitle;
+    in-out property <string> engine-badge: "libmpv";
+    in-out property <float> position: 0.0;
+    in-out property <float> duration: 0.0;
+    in-out property <string> pos-text: "00:00";
+    in-out property <string> dur-text: "00:00";
+    in-out property <float> volume: 80.0;
+    in-out property <float> volume-max: 100.0;
+    in-out property <bool> is-muted: false;
+    in-out property <int> repeat-mode: 0; // 0=Off, 1=One, 2=All
+    in-out property <bool> shuffle-enabled: false;
+    in-out property <bool> favorite-active: false;
+    in-out property <bool> is-fullscreen: false;
+    in-out property <bool> is-maximized: false;
+    in-out property <bool> is-pinned: false;
+    in-out property <bool> is-mini: false;
+    in-out property <bool> top-osd-visible: true;
+    in-out property <bool> dock-osd-visible: true;
+    in-out property <bool> library-enabled: true;
+
+    // Пользовательские ширины панелей (0px = авто-дефолт, сохраняются в opvs_config.json)
+    in-out property <length> library-sidebar-custom-w: 0px;
+    in-out property <length> settings-drawer-custom-w: 0px;
+    in-out property <length> playlist-drawer-custom-w: 0px;
+    in-out property <length> control-drawer-custom-w: 0px;
+    in-out property <length> chat-drawer-custom-w: 0px;
+
+    // Универсальная полоска фоновых задач Luau-плагинов и приглашений Watch-Party под TopBar
+    in-out property <bool> plugin-task-visible: false;
+    in-out property <string> plugin-task-plugin-id: "";
+    in-out property <string> plugin-task-title: "";
+    in-out property <string> plugin-task-detail: "";
+    in-out property <float> plugin-task-progress: -1.0;
+    in-out property <string> plugin-task-status: "running";
+    in-out property <bool> plugin-task-can-cancel: false;
+    in-out property <bool> plugin-task-has-result: false;
+
+    // Hi-Fi аудио-сцена, Waveform Seekbar, Signal Path и Лайтбокс обложки
+    in-out property <string> audio-artist: "";
+    in-out property <string> audio-album: "";
+    in-out property <string> audio-tech-line: "";
+    in-out property <bool> has-audio-cover: false;
+    in-out property <image> audio-cover;
+    in-out property <color> audio-ambient-color: #2b354b;
+    in-out property <bool> cover-lightbox-open: false;
+    in-out property <bool> has-waveform: false;
+    in-out property <image> waveform-bg;
+    in-out property <image> waveform-fg;
+    in-out property <bool> has-scrub-preview: false;
+    in-out property <image> scrub-preview-frame;
+    in-out property <bool> signal-path-open: false;
+    in-out property <string> signal-path-tier: "";
+    in-out property <string> signal-path-summary: "";
+    in-out property <[SignalStageItem]> signal-path-stages: [];
+
+    // Единый правый выдвижной стеклянный слот (0=SettingsDrawer, 1=RightPanel, 2=ControlPanel, 3=ChatDrawer)
+    in-out property <bool> right-drawer-open: false;
+    in-out property <int> right-drawer-mode: 1;
+    in-out property <int> settings-section: -1;
+    in-out property <bool> room-card-open: false;
+    in-out property <bool> control-panel-open: false;
+    in-out property <bool> party-chat-participants-expanded: false;
+
+    in-out property <string> active-skin-name: "OPVS Studio Dark";
+    in-out property <string> search-query: "";
+    in-out property <string> library-search-query: "";
+    in-out property <int> queue-count: 0;
+
+    in-out property <string> quality-badge: "";
+    in-out property <string> quality-line1: "";
+    in-out property <string> quality-line2: "";
+    in-out property <bool> quality-hires: false;
+
+    in-out property <int> library-filter: 0;
+    in-out property <string> library-selected-folder: "";
+    in-out property <bool> library-video-has-folders: false;
+    in-out property <bool> library-audio-has-folders: false;
+    in-out property <bool> library-video-tree-expanded: false;
+    in-out property <bool> library-audio-tree-expanded: false;
+    in-out property <[FolderTreeItem]> library-video-folders: [];
+    in-out property <[FolderTreeItem]> library-audio-folders: [];
+    in-out property <int> count-all: 0;
+    in-out property <int> count-history: 0;
+    in-out property <int> count-video: 0;
+    in-out property <int> count-audio: 0;
+
+    in-out property <[ModuleItem]> modules: [];
+    in-out property <[IndexedFolderItem]> indexed-folders: [];
+    in-out property <string> index-status-label: "";
+    in-out property <bool> index-scanning: false;
+    in-out property <int> index-total-files: 0;
+    in-out property <[SkinItem]> skins: [];
+    in-out property <[AccentItem]> accents: [];
+    in-out property <float> accent-hue: 38.0;
+    in-out property <float> accent-sat: 0.85;
+    in-out property <float> accent-val: 0.96;
+    in-out property <color> accent-hue-color: #ff9900;
+    in-out property <string> accent-hex: "#F5A623";
+    in-out property <bool> accent-is-custom: false;
+    in-out property <[LibraryItem]> library-items: [];
+    in-out property <int> library-total-count: 0;
+    in-out property <int> library-window-offset: 0;
+    in-out property <int> library-scroll-reset-seq: 0;
+    in-out property <[LibraryItem]> queue-items: [];
+    in-out property <[LibraryItem]> history-items: [];
+    in-out property <bool> skip-op-visible: false;
+    in-out property <string> skip-op-label: Tr.skip-op;
+
+    in-out property <bool> party-enabled: true;
+    in-out property <bool> party-in-room: false;
+    in-out property <string> party-room-id: "";
+    in-out property <string> party-fingerprint: "";
+    in-out property <string> party-wss-status: Tr.room-offline;
+    in-out property <bool> party-wss-online: false;
+    in-out property <string> party-ping-label: "";
+    in-out property <bool> party-is-host: false;
+    in-out property <bool> party-local-ready: false;
+    in-out property <bool> party-controls-locked: false;
+    in-out property <string> party-nickname-input: "";
+    in-out property <string> party-invite-input: "";
+    in-out property <[PartyPeerItem]> party-peers: [];
+    in-out property <[PartyChatItem]> party-chat: [];
+    in-out property <int> party-chat-unread: 0;
+    in-out property <bool> party-chat-toast-visible: false;
+    in-out property <string> party-chat-toast-sender: "";
+    in-out property <string> party-chat-toast-text: "";
+
+    // Умная комната Watch-Party (раздельный поток + совместный просмотр + приглашение)
+    in-out property <bool> party-watch-in-shared: false;
+    in-out property <bool> party-watch-is-initiator: false;
+    in-out property <bool> party-watch-has-active: false;
+    in-out property <string> party-watch-kind-label: "";
+    in-out property <string> party-watch-host-name: "";
+    in-out property <string> party-watch-title: "";
+    in-out property <string> party-watch-detail: "";
+    in-out property <bool> party-watch-can-share: true;
+    in-out property <bool> party-invite-visible: false;
+    in-out property <string> party-invite-kind-label: "";
+    in-out property <string> party-invite-host-name: "";
+    in-out property <string> party-invite-title: "";
+    in-out property <string> party-invite-detail: "";
+
+    in-out property <int> turn-mode: 0;
+    in-out property <string> turn-expressturn-user: "";
+    in-out property <string> turn-expressturn-pass: "";
+    in-out property <string> turn-cf-token-id: "";
+    in-out property <string> turn-cf-api-token: "";
+    in-out property <string> turn-custom-json: "";
+    in-out property <bool> turn-busy: false;
+    in-out property <string> turn-status: "";
+
+    in-out property <bool> voice-enabled: true;
+    in-out property <bool> voice-in-call: false;
+    in-out property <int> voice-peers: 0;
+    in-out property <bool> voice-active: false;
+    in-out property <bool> voice-loopback: false;
+    in-out property <bool> voice-muted: false;
+    in-out property <bool> voice-deafened: false;
+    in-out property <bool> voice-speaking: false;
+    in-out property <float> voice-mic-level: 0.0;
+    in-out property <string> voice-input-name: "";
+    in-out property <string> voice-output-name: "";
+    in-out property <[VoiceDeviceItem]> voice-inputs: [];
+    in-out property <[VoiceDeviceItem]> voice-outputs: [];
+    in-out property <bool> voice-rnnoise: true;
+    in-out property <bool> voice-gate: true;
+    in-out property <int> voice-gate-db: -45;
+    in-out property <bool> voice-compressor: true;
+    in-out property <bool> voice-ducking: true;
+
+    in-out property <bool> p2p-enabled: true;
+    in-out property <bool> p2p-broadcasting: false;
+    in-out property <bool> p2p-watching: false;
+    in-out property <string> p2p-codec-label: "";
+    in-out property <int> p2p-viewers: 0;
+    in-out property <bool> p2p-hevc-10bit: true;
+    in-out property <bool> p2p-multi-audio: true;
+
+    in-out property <bool> web-enabled: true;
+    in-out property <bool> web-active: false;
+    in-out property <bool> web-whitelisted: false;
+    in-out property <bool> web-bookmarked: false;
+    in-out property <[WebBookmarkItem]> web-bookmarks: [];
+    in-out property <string> web-blocker: "builtin";
+    in-out property <string> web-stats-label: "";
+    in-out property <bool> web-busy: false;
+
+    in-out property <bool> desktop-minimize-to-tray: false;
+    in-out property <bool> desktop-start-with-windows: false;
+    in-out property <bool> desktop-start-minimized: false;
+    in-out property <bool> desktop-pause-on-minimize: false;
+    in-out property <bool> desktop-assoc-registered: false;
+    in-out property <string> storage-mode-badge: "";
+    in-out property <[HotkeyItem]> hotkeys: [];
+    in-out property <bool> hotkeys-is-default: true;
+
+    in-out property <bool> debug-open: false;
+    in-out property <string> debug-window-info: "";
+    in-out property <string> debug-player-info: "";
+    in-out property <string> debug-modules-info: "";
+
+    property <bool> is-video-canvas: root.active-nav == 0 && root.has-video && !root.is-audio-mode && !root.is-stopped;
+    property <bool> web-fullscreen-canvas: root.web-active && root.active-nav == 0;
+    property <bool> transparent-canvas: root.is-video-canvas || root.web-fullscreen-canvas;
+    property <bool> has-shareable-media: (root.has-video && !root.is-stopped) || root.web-active;
+    property <bool> show-home-screen: !root.is-mini
+        && (root.active-nav == 2 || (root.active-nav == 0 && !root.has-video && !root.web-active));
+
+    property <bool> web-top-autohide: root.web-fullscreen-canvas && root.is-fullscreen;
+
+    property <bool> show-top: (!root.is-video-canvas && !root.web-top-autohide)
+        || root.top-osd-visible
+        || root.right-drawer-open
+        || root.room-card-open
+        || root.omnibox-open
+        || root.party-invite-visible
+        || root.party-chat-toast-visible
+        || top-bar.search-focused;
+
+    property <bool> show-dock: !root.web-fullscreen-canvas && (
+        !root.is-video-canvas
+        || root.dock-osd-visible
+        || root.right-drawer-open
+        || root.signal-path-open
+        || PluginsState.pill-menu-open);
+
+    changed signal-path-open => { if (root.signal-path-open) { PluginsState.pill-menu-open = false; } }
+    property <bool> omnibox-input-active: !root.is-mini && (top-bar.search-focused || root.omnibox-open);
+    changed omnibox-input-active => {
+        TextEditBridge.set-omnibox-isolated(self.omnibox-input-active);
+    }
+
+    changed right-drawer-open => {
+        if (root.right-drawer-open) {
+            PluginsState.pill-menu-open = false;
+        } else {
+            root.hotkey-cancel-capture();
+            if (!top-bar.search-focused) {
+                TextEditBridge.clear-focus();
+            }
+        }
+    }
+    changed right-drawer-mode => {
+        if (root.right-drawer-mode != 0) {
+            root.hotkey-cancel-capture();
+        }
+        if (!top-bar.search-focused) {
+            TextEditBridge.clear-focus();
+        }
+    }
+    changed settings-section => {
+        if (root.settings-section != 5) {
+            root.hotkey-cancel-capture();
+        }
+        if (!top-bar.search-focused) {
+            TextEditBridge.clear-focus();
+        }
+    }
+    changed control-panel-open => { if (root.control-panel-open) { PluginsState.pill-menu-open = false; } }
+    changed room-card-open => {
+        if (root.room-card-open) {
+            PluginsState.pill-menu-open = false;
+        } else if (!top-bar.search-focused) {
+            TextEditBridge.clear-focus();
+        }
+    }
+    changed omnibox-open => {
+        if (root.omnibox-open) {
+            PluginsState.pill-menu-open = false;
+        }
+    }
+    changed cover-lightbox-open => { if (root.cover-lightbox-open) { PluginsState.pill-menu-open = false; } }
+    changed debug-open => { if (root.debug-open) { PluginsState.pill-menu-open = false; } }
+    changed is-mini => { if (root.is-mini) { PluginsState.pill-menu-open = false; } }
+    changed active-nav => { PluginsState.pill-menu-open = false; }
+
+    property <float> top-t: root.show-top ? 1.0 : 0.0;
+    animate top-t {
+        duration: 360ms;
+        easing: ease-in-out;
+    }
+
+    property <float> task-bar-t: (!root.is-mini
+        && (root.party-invite-visible || (!root.is-fullscreen && root.plugin-task-visible))) ? 1.0 : 0.0;
+    animate task-bar-t {
+        duration: 280ms;
+        easing: ease-in-out;
+    }
+
+    property <float> right-drawer-slide: root.right-drawer-open ? 1.0 : 0.0;
+    animate right-drawer-slide {
+        duration: 240ms;
+        easing: ease-out;
+    }
+
+    property <float> room-card-slide: (root.room-card-open && !root.is-mini) ? 1.0 : 0.0;
+    animate room-card-slide {
+        duration: 240ms;
+        easing: ease-out;
+    }
+
+    property <bool> omni-visible: !root.is-mini && root.omnibox-open;
+    property <float> omni-t: root.omni-visible ? 1.0 : 0.0;
+    animate omni-t {
+        duration: 180ms;
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+    }
+
+    property <float> dock-slide: root.show-dock ? 1.0 : 0.0;
+    animate dock-slide {
+        duration: 360ms;
+        easing: ease-in-out;
+    }
+
+    property <length> top-h: 56px * Theme.ui-scale;
+    property <length> task-bar-h: 34px * Theme.ui-scale;
+    property <length> content-top-h: root.top-h + root.task-bar-h * root.task-bar-t;
+    property <length> effective-dock-h: root.web-fullscreen-canvas ? 0px : player-bar.dock-body-h;
+    property <length> room-card-w: min(332px * Theme.ui-scale, max(260px, root.width - 28px));
+
+    property <length> omni-w: min(680px * Theme.ui-scale, max(240px, root.width - 32px));
+    property <length> omni-max-h: min(420px * Theme.ui-scale, max(96px, root.height - root.content-top-h - root.effective-dock-h - 24px));
+    property <length> omni-list-h: root.omnibox-items.length == 0
+        ? 68px
+        : min(root.omni-max-h - 36px, root.omnibox-items.length * 54px + 10px);
+    property <length> omni-h: max(96px, min(root.omni-max-h, root.omni-list-h + 32px));
+
+    property <length> drawer-min-w: 240px;
+    property <length> drawer-default-w: min(540px * Theme.ui-scale, max(300px * Theme.ui-scale, root.width * 0.27));
+    property <length> drawer-max-w: max(root.drawer-min-w, root.width - 140px);
+    property <length> active-drawer-custom-w: root.right-drawer-mode == 0
+        ? root.settings-drawer-custom-w
+        : (root.right-drawer-mode == 1
+        ? root.playlist-drawer-custom-w
+        : (root.right-drawer-mode == 2
+        ? root.control-drawer-custom-w
+        : root.chat-drawer-custom-w));
+    property <length> drawer-w: max(root.drawer-min-w, min(root.drawer-max-w,
+        root.active-drawer-custom-w > 0px ? root.active-drawer-custom-w : root.drawer-default-w));
+
+    // Живая геометрия слоёв для аппаратного DirectComposition Blur (Layer 3) и хит-теста WebView2 (Layer 2)
+    out property <bool> comp-video-visible: root.is-video-canvas;
+    out property <bool> comp-web-canvas: root.web-fullscreen-canvas;
+    out property <length> comp-radius-md: Theme.radius-md;
+    out property <length> comp-radius-lg: Theme.radius-lg;
+    out property <length> comp-top-y: -root.top-h + root.top-h * root.top-t;
+    out property <length> comp-top-h: root.top-h;
+    out property <float> comp-top-opacity: root.top-t;
+    out property <length> comp-task-y: (-root.top-h - root.task-bar-h) * (1.0 - root.top-t)
+        + root.top-h
+        - root.task-bar-h * (1.0 - root.task-bar-t);
+    out property <length> comp-task-h: root.task-bar-h;
+    out property <float> comp-task-opacity: root.task-bar-t * root.top-t;
+    out property <length> comp-rdrawer-x: root.width + 16px - (root.drawer-w + 26px) * root.right-drawer-slide;
+    out property <length> comp-rdrawer-y: root.content-top-h + 8px;
+    out property <length> comp-rdrawer-w: root.drawer-w;
+    out property <length> comp-rdrawer-h: max(0px, root.height - (root.content-top-h + 8px) - root.effective-dock-h - 10px);
+    out property <float> comp-rdrawer-opacity: root.right-drawer-slide;
+    out property <length> comp-lcard-x: 14px - (root.room-card-w + 24px) * (1.0 - root.room-card-slide);
+    out property <length> comp-lcard-y: root.content-top-h + 8px;
+    out property <length> comp-lcard-w: root.room-card-w;
+    out property <length> comp-lcard-h: 0px;
+    out property <float> comp-lcard-opacity: root.room-card-slide;
+    out property <length> comp-omni-x: (root.width - root.omni-w) / 2;
+    out property <length> comp-omni-y: root.content-top-h + 6px - 10px * (1.0 - root.omni-t);
+    out property <length> comp-omni-w: root.omni-w;
+    out property <length> comp-omni-h: root.omni-h;
+    out property <float> comp-omni-opacity: root.omni-t;
+    out property <length> comp-dock-y: root.height + 4px - (player-bar.height + 4px) * root.dock-slide
+        + (player-bar.height - player-bar.dock-body-h);
+    out property <length> comp-dock-h: player-bar.dock-body-h;
+    out property <float> comp-dock-opacity: root.dock-slide;
+
+    callback library-filter-selected(int);
+    callback library-toggle-video-tree();
+    callback library-toggle-audio-tree();
+    callback library-toggle-folder-expand(int, string);
+    callback library-select-folder(int, string);
+    callback library-folder-context-menu(int, string);
+    callback library-item-context-menu(string);
+    callback library-search-changed(string);
+    callback library-visible-range-changed(int, int);
+    callback library-sidebar-width-changed(length);
+    callback right-drawer-width-changed(int, length);
+    callback play-random-from-library();
+    callback open-folder();
+    callback open-floating-playlist();
+    callback toggle-playlist-panel();
+
+    callback start-window-drag();
+    callback minimize-window();
+    callback maximize-window();
+    callback close-window();
+    callback top-bar-activity();
+    callback dock-bar-activity();
+    callback nav-selected(int);
+    callback omnibox-cycle-provider();
+    callback omnibox-select-item(int);
+    callback omnibox-close();
+    callback turn-quick-clicked();
+    callback adblock-quick-clicked();
+    callback language-changed(string);
+    callback toggle-control-panel();
+    callback open-audio-controls();
+    callback open-context-menu(string, string);
+    callback search-changed(string);
+    callback search-submitted(string);
+    callback search-paste();
+    callback open-file();
+    callback toggle-play();
+    callback play-clicked();
+    callback pause-clicked();
+    callback stop-clicked();
+    callback step-press(int);
+    callback step-release(int, bool);
+    callback step-cancel();
+    callback video-clicked();
+    callback video-double-clicked();
+    callback seek-to(float);
+    callback seek-relative(float);
+    callback timeline-preview-request(float);
+    callback step-speed(float);
+    callback frame-step(bool);
+    callback set-volume(float);
+    callback toggle-mute();
+    callback cycle-repeat();
+    callback toggle-shuffle();
+    callback toggle-favorite();
+    callback toggle-fullscreen();
+    callback toggle-light-mode();
+    callback select-audio-track(int);
+    callback select-sub-track(int);
+    callback jump-to-chapter(int);
+    callback skip-opening();
+    callback add-to-queue();
+    callback play-library-item(string);
+    callback remove-queue-item(int);
+    callback clear-queue();
+    callback clear-history();
+    callback play-prev-in-queue();
+    callback play-next-in-queue();
+    callback toggle-mini();
+    callback select-skin(string);
+    callback select-accent(string);
+    callback preview-custom-accent(float, float, float);
+    callback commit-custom-accent(float, float, float);
+    callback apply-accent-hex(string);
+    callback pick-skin-texture();
+    callback reload-skins();
+    callback toggle-module(string);
+    callback plugin-task-cancel();
+    callback plugin-task-open-result();
+    callback plugin-task-open-folder();
+    callback plugin-task-dismiss();
+    callback index-add-folder();
+    callback index-remove-folder(int);
+    callback index-rescan();
+    callback copy-debug-dump();
+    callback clear-cache();
+    callback clear-debug-logs();
+    callback party-create-room(string);
+    callback party-join-room(string, string);
+    callback party-paste-invite();
+    callback party-leave-room();
+    callback party-copy-invite();
+    callback party-chat-opened();
+    callback party-send-chat(string);
+    callback party-send-reaction(string);
+    callback party-toggle-ready();
+    callback party-toggle-lock();
+    callback party-kick-peer(string);
+    callback party-transfer-host(string);
+    callback party-share-watch();
+    callback party-join-watch();
+    callback party-leave-watch();
+    callback party-accept-invite();
+    callback party-decline-invite();
+    callback turn-apply(int, string, string, string, string, string);
+    callback party-paste-turn-field(string);
+    callback voice-toggle-call();
+    callback voice-toggle-test();
+    callback voice-toggle-mute();
+    callback voice-toggle-deafen();
+    callback voice-toggle-rnnoise();
+    callback voice-toggle-gate();
+    callback voice-step-gate-db(int);
+    callback voice-toggle-compressor();
+    callback voice-toggle-ducking();
+    callback voice-select-input(string);
+    callback voice-select-output(string);
+    callback voice-refresh-devices();
+    callback p2p-toggle-broadcast();
+    callback p2p-toggle-watch();
+    callback p2p-toggle-codec();
+    callback p2p-toggle-multi-audio();
+    callback web-reload();
+    callback web-force-sync();
+    callback web-not-ad();
+    callback web-close();
+    callback web-select-blocker(string);
+    callback web-update-lists();
+    callback web-open-app(string);
+    callback web-open-bookmark(string);
+    callback web-add-bookmark(string, string);
+    callback web-remove-bookmark(string);
+    callback web-toggle-bookmark();
+    callback web-toggle-whitelist();
+    callback desktop-toggle-minimize-to-tray();
+    callback desktop-toggle-start-with-windows();
+    callback desktop-toggle-start-minimized();
+    callback desktop-toggle-pause-on-minimize();
+    callback desktop-register-assocs();
+    callback desktop-unregister-assocs();
+    callback desktop-open-default-apps();
+    callback hotkey-start-capture(string);
+    callback hotkey-cancel-capture();
+    callback hotkey-clear(string);
+    callback hotkey-reset-defaults();
+
+    key-handler := FocusScope {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+
+        changed has-focus => {
+            if (self.has-focus) {
+                TextEditBridge.clear-focus();
+            }
+        }
+
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                if (PluginsState.pill-menu-open) {
+                    PluginsState.pill-menu-open = false;
+                    return accept;
+                }
+                if (root.cover-lightbox-open) {
+                    root.cover-lightbox-open = false;
+                    return accept;
+                }
+                if (root.signal-path-open) {
+                    root.signal-path-open = false;
+                    return accept;
+                }
+                if (root.omnibox-open || top-bar.search-focused) {
+                    root.omnibox-close();
+                    key-handler.focus();
+                    return accept;
+                }
+                if (root.debug-open) {
+                    root.debug-open = false;
+                    return accept;
+                }
+                if (root.room-card-open) {
+                    root.room-card-open = false;
+                    return accept;
+                }
+                if (root.right-drawer-open) {
+                    root.right-drawer-open = false;
+                    if (root.right-drawer-mode == 2) {
+                        root.control-panel-open = false;
+                    }
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        key-pressed(event) => {
+            if (event.text == Key.Escape && root.is-fullscreen) {
+                root.toggle-fullscreen();
+                return accept;
+            }
+            reject
+        }
+
+        // 1. Видео-холст (прозрачный вырез для Layer 1 mpv D3D11 и Layer 2 WebView2 Composition)
+        Rectangle {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 100%;
+            background: root.transparent-canvas ? transparent : Theme.bg-canvas;
+
+            if root.is-mini && !root.has-video && !root.web-active: Rectangle {
+                width: 100%;
+                height: 100%;
+                background: @radial-gradient(circle, Theme.accent 0%, transparent 68%);
+                opacity: Theme.is-light ? 0.10 : 0.16;
+            }
+
+            if !root.transparent-canvas && !root.has-video && Theme.has-skin-texture: Image {
+                width: 100%;
+                height: 100%;
+                source: Theme.skin-texture;
+                image-fit: cover;
+                opacity: Theme.skin-opacity;
+            }
+
+            TouchArea {
+                pointer-event(ev) => {
+                    if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                        key-handler.focus();
+                        root.open-context-menu("video", "");
+                    }
+                }
+                clicked => {
+                    key-handler.focus();
+                    root.omnibox-close();
+                    root.room-card-open = false;
+                    root.signal-path-open = false;
+                    root.video-clicked();
+                }
+                double-clicked => {
+                    key-handler.focus();
+                    root.video-double-clicked();
+                }
+                scroll-event(ev) => {
+                    if (ev.delta-y > 0px) {
+                        root.dock-bar-activity();
+                        root.set-volume(min(max(50.0, root.volume-max), root.volume + 5.0));
+                        return accept;
+                    } else if (ev.delta-y < 0px) {
+                        root.dock-bar-activity();
+                        root.set-volume(max(0.0, root.volume - 5.0));
+                        return accept;
+                    }
+                    reject
+                }
+                changed mouse-y => {
+                    if (self.mouse-y <= root.content-top-h + 16px) {
+                        root.top-bar-activity();
+                    } else if (self.mouse-y >= root.height - root.effective-dock-h - 20px) {
+                        root.dock-bar-activity();
+                    }
+                }
+            }
+
+            if root.is-mini && !root.has-video && !root.web-active: VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+
+                Text {
+                    text: "OPVS";
+                    color: Theme.is-light ? #00000018 : #ffffff18;
+                    font-family: Theme.font-display;
+                    font-size: 46px;
+                    font-weight: 900;
+                    letter-spacing: 8px;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: Tr.idle-subtitle;
+                    color: Theme.text-muted;
+                    font-size: 12.5px;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                }
+            }
+
+            if root.has-video && !root.is-audio-mode && root.is-stopped: VerticalLayout {
+                alignment: center;
+                spacing: 10px;
+                padding-left: 32px;
+                padding-right: 32px;
+
+                HorizontalLayout {
+                    alignment: center;
+
+                    PhIcon {
+                        glyph: Icons.film;
+                        size: root.is-mini ? 38px : 56px;
+                        filled: true;
+                        icon-color: Theme.is-light ? #00000028 : #ffffff24;
+                    }
+                }
+
+                Text {
+                    text: root.media-title;
+                    color: Theme.text-primary;
+                    font-size: (root.is-mini ? 14px : 20px) * Theme.ui-scale;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+
+                Text {
+                    text: root.status-text;
+                    color: Theme.text-muted;
+                    font-family: Theme.font-mono;
+                    font-size: (root.is-mini ? 11px : 12.5px) * Theme.ui-scale;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // 1.2. Главная страница (лаунчер + «Открыть файл», доступна по логотипу OPVS без остановки плеера)
+        if root.show-home-screen: Rectangle {
+            property <length> content-w: root.right-drawer-open
+                ? max(260px, root.width - root.drawer-w - 20px)
+                : root.width;
+            animate content-w {
+                duration: 240ms;
+                easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+            }
+
+            x: 0;
+            y: root.content-top-h;
+            width: 100%;
+            height: max(120px, root.height - root.content-top-h - root.effective-dock-h);
+            background: Theme.bg-canvas;
+            clip: true;
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: @radial-gradient(circle, Theme.accent 0%, transparent 68%);
+                opacity: Theme.is-light ? 0.10 : 0.16;
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: @linear-gradient(155deg, Theme.accent 0%, transparent 45%, Theme.bg-canvas 100%);
+                opacity: Theme.is-light ? 0.06 : 0.09;
+            }
+
+            if Theme.has-skin-texture: Image {
+                width: 100%;
+                height: 100%;
+                source: Theme.skin-texture;
+                image-fit: cover;
+                opacity: Theme.skin-opacity * 0.45;
+            }
+
+            TouchArea {
+                pointer-event(ev) => {
+                    if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                        key-handler.focus();
+                        root.open-context-menu("video", "");
+                    }
+                }
+                clicked => {
+                    key-handler.focus();
+                    root.omnibox-close();
+                    root.room-card-open = false;
+                    root.signal-path-open = false;
+                }
+            }
+
+            home-col := VerticalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.content-w;
+                height: 100%;
+                alignment: center;
+                spacing: 14px * Theme.ui-scale;
+
+                Text {
+                    text: "OPVS";
+                    color: Theme.is-light ? #00000018 : #ffffff18;
+                    font-family: Theme.font-display;
+                    font-size: (root.height < 520px ? 56px : 76px) * Theme.ui-scale;
+                    font-weight: 900;
+                    letter-spacing: 10px;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: Tr.idle-subtitle;
+                    color: Theme.text-muted;
+                    font-size: 14px * Theme.ui-scale;
+                    font-weight: 500;
+                    horizontal-alignment: center;
+                }
+
+                HorizontalLayout {
+                    alignment: center;
+
+                    OpenFileBtn {
+                        width: 164px * Theme.ui-scale;
+                        label: Tr.open-file-btn;
+                        clicked => {
+                            root.open-file();
+                            key-handler.focus();
+                        }
+                    }
+                }
+
+                if root.web-enabled && root.height >= 420px: HorizontalLayout {
+                    alignment: center;
+
+                    WebLauncher {
+                        width: min(740px * Theme.ui-scale, max(220px, home-col.width - 44px));
+                        bookmarks: root.web-bookmarks;
+
+                        open-app(id) => {
+                            root.web-open-app(id);
+                            key-handler.focus();
+                        }
+                        open-bookmark(url) => {
+                            root.web-open-bookmark(url);
+                            key-handler.focus();
+                        }
+                        add-bookmark(title, url) => {
+                            root.web-add-bookmark(title, url);
+                            key-handler.focus();
+                        }
+                        remove-bookmark(url) => {
+                            root.web-remove-bookmark(url);
+                            key-handler.focus();
+                        }
+                    }
+                }
+            }
+        }
+
+        // 1.5. Студийная Hi-Fi аудио-сцена (при воспроизведении музыки на вкладке Плеер)
+        if !root.is-mini && root.active-nav == 0 && root.has-video && root.is-audio-mode: AudioStage {
+            x: 0;
+            y: root.content-top-h;
+            width: 100%;
+            height: max(120px, root.height - root.content-top-h - root.effective-dock-h);
+
+            title: root.media-title;
+            artist: root.audio-artist;
+            album: root.audio-album;
+            tech-line: root.audio-tech-line;
+            signal-tier: root.signal-path-tier;
+            signal-summary: root.signal-path-summary;
+            has-cover: root.has-audio-cover;
+            cover-art: root.audio-cover;
+            ambient-color: root.audio-ambient-color;
+            suppress-inline-playlist: root.right-drawer-open;
+
+            open-signal-path => {
+                root.signal-path-open = !root.signal-path-open;
+                key-handler.focus();
+            }
+            open-audio-controls => {
+                root.open-audio-controls();
+                key-handler.focus();
+            }
+            open-cover-lightbox => {
+                if (root.has-audio-cover) {
+                    root.signal-path-open = false;
+                    root.room-card-open = false;
+                    root.omnibox-close();
+                    root.cover-lightbox-open = true;
+                }
+                key-handler.focus();
+            }
+            step-volume(d) => {
+                root.dock-bar-activity();
+                root.set-volume(min(max(50.0, root.volume-max), max(0.0, root.volume + d)));
+            }
+            context-menu => {
+                key-handler.focus();
+                root.open-context-menu("video", "");
+            }
+        }
+
+        // 1.6. Компактная аудио-сцена в мини-плеере (обложка + теги + амбилайт)
+        if root.is-mini && root.has-video && root.is-audio-mode: mini-audio := Rectangle {
+            property <length> art-sz: max(60px, min(116px, self.height - 24px));
+
+            x: 0;
+            y: root.content-top-h;
+            width: 100%;
+            height: max(84px, root.height - root.content-top-h - root.effective-dock-h);
+            background: Theme.bg-canvas;
+            clip: true;
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: root.audio-ambient-color;
+                opacity: Theme.is-light ? 0.14 : 0.30;
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: @linear-gradient(180deg, #00000018 0%, Theme.bg-canvas 92%);
+            }
+
+            TouchArea {
+                mouse-cursor: pointer;
+                pointer-event(ev) => {
+                    if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                        key-handler.focus();
+                        root.open-context-menu("video", "");
+                    }
+                }
+                clicked => {
+                    key-handler.focus();
+                    root.toggle-play();
+                }
+                scroll-event(ev) => {
+                    if (ev.delta-y > 0px) {
+                        root.dock-bar-activity();
+                        root.set-volume(min(max(50.0, root.volume-max), root.volume + 5.0));
+                        return accept;
+                    } else if (ev.delta-y < 0px) {
+                        root.dock-bar-activity();
+                        root.set-volume(max(0.0, root.volume - 5.0));
+                        return accept;
+                    }
+                    reject
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 14px;
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        width: mini-audio.art-sz;
+                        height: mini-audio.art-sz;
+                        border-radius: Theme.radius-md;
+                        background: @linear-gradient(135deg, #2a1d36 0%, #8f3d28 52%, #131318 100%);
+                        border-width: 1px;
+                        border-color: Theme.is-light ? #00000022 : #ffffff24;
+                        clip: true;
+
+                        if root.has-audio-cover: Image {
+                            width: 100%;
+                            height: 100%;
+                            source: root.audio-cover;
+                            image-fit: cover;
+                        }
+
+                        if !root.has-audio-cover: PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Icons.music;
+                            size: 36px;
+                            filled: true;
+                            icon-color: #ffffffc8;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 4px;
+
+                    Text {
+                        text: root.media-title != "" ? root.media-title : "OPVS";
+                        color: Theme.text-primary;
+                        font-size: 15px;
+                        font-weight: 700;
+                        overflow: elide;
+                    }
+
+                    if root.audio-artist != "" || root.audio-album != "": Text {
+                        text: root.audio-artist != "" && root.audio-album != ""
+                            ? (root.audio-artist + " · " + root.audio-album)
+                            : (root.audio-artist != "" ? root.audio-artist : root.audio-album);
+                        color: Theme.text-muted;
+                        font-size: 12px;
+                        font-weight: 500;
+                        overflow: elide;
+                    }
+
+                    if root.audio-tech-line != "": Text {
+                        text: root.audio-tech-line;
+                        color: Theme.accent;
+                        font-family: Theme.font-mono;
+                        font-size: 10.5px;
+                        font-weight: 600;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        // 2. Полноэкранная Библиотека
+        if !root.is-mini && root.active-nav == 1: LibraryView {
+            x: 0;
+            y: root.content-top-h;
+            width: 100%;
+            height: max(120px, root.height - root.content-top-h - root.effective-dock-h);
+
+            items: root.library-items;
+            total-count: root.library-total-count;
+            window-offset: root.library-window-offset;
+            scroll-reset-seq: root.library-scroll-reset-seq;
+            library-enabled: root.library-enabled;
+            active-filter: root.library-filter;
+            selected-folder-key: root.library-selected-folder;
+            video-has-folders: root.library-video-has-folders;
+            audio-has-folders: root.library-audio-has-folders;
+            video-tree-expanded: root.library-video-tree-expanded;
+            audio-tree-expanded: root.library-audio-tree-expanded;
+            video-folders: root.library-video-folders;
+            audio-folders: root.library-audio-folders;
+            count-all: root.count-all;
+            count-queue: root.queue-count;
+            count-history: root.count-history;
+            count-video: root.count-video;
+            count-audio: root.count-audio;
+            search-query <=> root.library-search-query;
+            sidebar-custom-w <=> root.library-sidebar-custom-w;
+
+            filter-selected(f) => {
+                root.library-filter-selected(f);
+                key-handler.focus();
+            }
+            toggle-video-tree => {
+                root.library-toggle-video-tree();
+                key-handler.focus();
+            }
+            toggle-audio-tree => {
+                root.library-toggle-audio-tree();
+                key-handler.focus();
+            }
+            toggle-folder-expand(filter, key) => {
+                root.library-toggle-folder-expand(filter, key);
+                key-handler.focus();
+            }
+            select-folder(filter, key) => {
+                root.library-select-folder(filter, key);
+                key-handler.focus();
+            }
+            folder-context-menu(filter, key) => {
+                root.library-folder-context-menu(filter, key);
+                key-handler.focus();
+            }
+            search-changed(q) => { root.library-search-changed(q); }
+            play-item(p) => {
+                root.play-library-item(p);
+                key-handler.focus();
+            }
+            item-context-menu(p) => {
+                root.library-item-context-menu(p);
+                key-handler.focus();
+            }
+            play-random => {
+                root.play-random-from-library();
+                key-handler.focus();
+            }
+            add-files => {
+                root.add-to-queue();
+                key-handler.focus();
+            }
+            add-folder => {
+                root.open-folder();
+                key-handler.focus();
+            }
+            visible-range-changed(s, e) => {
+                root.library-visible-range-changed(s, e);
+            }
+            sidebar-width-changed(w) => {
+                root.library-sidebar-width-changed(w);
+            }
+            bg-clicked => {
+                root.omnibox-close();
+                root.room-card-open = false;
+                root.signal-path-open = false;
+                key-handler.focus();
+            }
+        }
+
+        // 3. Единый правый стеклянный выдвижной слот (0=Настройки, 1=Плейлист/История, 2=F7, 3=Чат комнаты)
+        Rectangle {
+            y: root.comp-rdrawer-y;
+            height: root.comp-rdrawer-h;
+            width: root.drawer-w;
+            x: root.comp-rdrawer-x;
+            visible: root.right-drawer-slide > 0.01;
+            background: transparent;
+
+            if root.right-drawer-mode == 0: SettingsDrawer {
+                width: 100%;
+                height: 100%;
+                open-section <=> root.settings-section;
+                modules: root.modules;
+                indexed-folders: root.indexed-folders;
+                index-status-label: root.index-status-label;
+                index-scanning: root.index-scanning;
+                index-total-files: root.index-total-files;
+                skins: root.skins;
+                accents: root.accents;
+                accent-hue <=> root.accent-hue;
+                accent-sat <=> root.accent-sat;
+                accent-val <=> root.accent-val;
+                accent-hue-color: root.accent-hue-color;
+                accent-hex <=> root.accent-hex;
+                accent-is-custom: root.accent-is-custom;
+                engine-badge: root.engine-badge;
+                debug-open: root.debug-open;
+                web-active: root.web-active;
+                web-whitelisted: root.web-whitelisted;
+                web-blocker: root.web-blocker;
+                web-stats-label: root.web-stats-label;
+                web-busy: root.web-busy;
+                voice-enabled: root.voice-enabled;
+                voice-loopback: root.voice-loopback;
+                voice-muted: root.voice-muted;
+                voice-deafened: root.voice-deafened;
+                voice-speaking: root.voice-speaking;
+                voice-mic-level: root.voice-mic-level;
+                voice-input-name: root.voice-input-name;
+                voice-output-name: root.voice-output-name;
+                voice-inputs: root.voice-inputs;
+                voice-outputs: root.voice-outputs;
+                voice-rnnoise: root.voice-rnnoise;
+                voice-gate: root.voice-gate;
+                voice-gate-db: root.voice-gate-db;
+                voice-compressor: root.voice-compressor;
+                voice-ducking: root.voice-ducking;
+                turn-mode <=> root.turn-mode;
+                turn-expressturn-user <=> root.turn-expressturn-user;
+                turn-expressturn-pass <=> root.turn-expressturn-pass;
+                turn-cf-token-id <=> root.turn-cf-token-id;
+                turn-cf-api-token <=> root.turn-cf-api-token;
+                turn-custom-json <=> root.turn-custom-json;
+                turn-busy: root.turn-busy;
+                turn-status: root.turn-status;
+                desktop-minimize-to-tray: root.desktop-minimize-to-tray;
+                desktop-start-with-windows: root.desktop-start-with-windows;
+                desktop-start-minimized: root.desktop-start-minimized;
+                desktop-pause-on-minimize: root.desktop-pause-on-minimize;
+                desktop-assoc-registered: root.desktop-assoc-registered;
+                storage-mode-badge: root.storage-mode-badge;
+                hotkeys: root.hotkeys;
+                hotkeys-is-default: root.hotkeys-is-default;
+
+                close => {
+                    root.hotkey-cancel-capture();
+                    root.right-drawer-open = false;
+                    key-handler.focus();
+                }
+                hotkey-start-capture(id) => { root.hotkey-start-capture(id); }
+                hotkey-cancel-capture => { root.hotkey-cancel-capture(); }
+                hotkey-clear(id) => { root.hotkey-clear(id); key-handler.focus(); }
+                hotkey-reset-defaults => { root.hotkey-reset-defaults(); key-handler.focus(); }
+                desktop-toggle-minimize-to-tray => { root.desktop-toggle-minimize-to-tray(); key-handler.focus(); }
+                desktop-toggle-start-with-windows => { root.desktop-toggle-start-with-windows(); key-handler.focus(); }
+                desktop-toggle-start-minimized => { root.desktop-toggle-start-minimized(); key-handler.focus(); }
+                desktop-toggle-pause-on-minimize => { root.desktop-toggle-pause-on-minimize(); key-handler.focus(); }
+                desktop-register-assocs => { root.desktop-register-assocs(); key-handler.focus(); }
+                desktop-unregister-assocs => { root.desktop-unregister-assocs(); key-handler.focus(); }
+                desktop-open-default-apps => { root.desktop-open-default-apps(); key-handler.focus(); }
+                toggle-module(id) => { root.toggle-module(id); key-handler.focus(); }
+                index-add-folder => { root.index-add-folder(); key-handler.focus(); }
+                index-remove-folder(i) => { root.index-remove-folder(i); key-handler.focus(); }
+                index-rescan => { root.index-rescan(); key-handler.focus(); }
+                web-select-blocker(id) => { root.web-select-blocker(id); key-handler.focus(); }
+                web-update-lists => { root.web-update-lists(); key-handler.focus(); }
+                web-reload => { root.web-reload(); key-handler.focus(); }
+                web-force-sync => { root.web-force-sync(); key-handler.focus(); }
+                web-not-ad => { root.web-not-ad(); key-handler.focus(); }
+                web-close => { root.web-close(); key-handler.focus(); }
+                web-open-app(id) => {
+                    root.right-drawer-open = false;
+                    root.web-open-app(id);
+                    key-handler.focus();
+                }
+                web-toggle-whitelist => { root.web-toggle-whitelist(); key-handler.focus(); }
+                voice-toggle-test => { root.voice-toggle-test(); key-handler.focus(); }
+                voice-toggle-mute => { root.voice-toggle-mute(); key-handler.focus(); }
+                voice-toggle-deafen => { root.voice-toggle-deafen(); key-handler.focus(); }
+                voice-toggle-rnnoise => { root.voice-toggle-rnnoise(); key-handler.focus(); }
+                voice-toggle-gate => { root.voice-toggle-gate(); key-handler.focus(); }
+                voice-step-gate-db(d) => { root.voice-step-gate-db(d); key-handler.focus(); }
+                voice-toggle-compressor => { root.voice-toggle-compressor(); key-handler.focus(); }
+                voice-toggle-ducking => { root.voice-toggle-ducking(); key-handler.focus(); }
+                voice-select-input(id) => { root.voice-select-input(id); key-handler.focus(); }
+                voice-select-output(id) => { root.voice-select-output(id); key-handler.focus(); }
+                voice-refresh-devices => { root.voice-refresh-devices(); key-handler.focus(); }
+                turn-apply(m, eu, ep, ci, ct, cj) => {
+                    root.turn-apply(m, eu, ep, ci, ct, cj);
+                    key-handler.focus();
+                }
+                paste-turn-field(f) => { root.party-paste-turn-field(f); }
+                toggle-light-mode => { root.toggle-light-mode(); key-handler.focus(); }
+                select-skin(id) => { root.select-skin(id); key-handler.focus(); }
+                select-accent(id) => { root.select-accent(id); key-handler.focus(); }
+                preview-custom-accent(h, s, v) => { root.preview-custom-accent(h, s, v); }
+                commit-custom-accent(h, s, v) => { root.commit-custom-accent(h, s, v); }
+                apply-accent-hex(hex) => { root.apply-accent-hex(hex); key-handler.focus(); }
+                pick-skin-texture => { root.pick-skin-texture(); key-handler.focus(); }
+                reload-skins => { root.reload-skins(); key-handler.focus(); }
+                language-changed(l) => { root.language-changed(l); key-handler.focus(); }
+                toggle-debug => { root.debug-open = !root.debug-open; key-handler.focus(); }
+                copy-debug-dump => { root.copy-debug-dump(); key-handler.focus(); }
+                user-activity => { root.top-bar-activity(); }
+            }
+
+            if root.right-drawer-mode == 1: RightPanel {
+                width: 100%;
+                height: 100%;
+                library-enabled: root.library-enabled;
+                history-items: root.history-items;
+
+                close => {
+                    root.right-drawer-open = false;
+                    key-handler.focus();
+                }
+                show-floating-playlist => {
+                    root.open-floating-playlist();
+                    key-handler.focus();
+                }
+                clear-history => { root.clear-history(); key-handler.focus(); }
+                play-library-item(p) => { root.play-library-item(p); key-handler.focus(); }
+                library-item-context-menu(p) => { root.library-item-context-menu(p); key-handler.focus(); }
+                user-activity => { root.top-bar-activity(); }
+            }
+
+            if root.right-drawer-mode == 2: ControlPanelContent {
+                width: 100%;
+                height: 100%;
+                floating: false;
+                user-activity => { root.dock-bar-activity(); }
+            }
+
+            if root.right-drawer-mode == 3: ChatDrawer {
+                width: 100%;
+                height: 100%;
+                room-id: root.party-room-id;
+                wss-status: root.party-wss-status;
+                ping-label: root.party-ping-label;
+                is-host: root.party-is-host;
+                local-ready: root.party-local-ready;
+                peers: root.party-peers;
+                chat: root.party-chat;
+                participants-expanded <=> root.party-chat-participants-expanded;
+                voice-enabled: root.voice-enabled;
+                voice-in-call: root.voice-in-call;
+                voice-loopback: root.voice-loopback;
+                voice-muted: root.voice-muted;
+                voice-deafened: root.voice-deafened;
+                voice-speaking: root.voice-speaking;
+                voice-mic-level: root.voice-mic-level;
+                voice-ducking: root.voice-ducking;
+
+                close => {
+                    root.right-drawer-open = false;
+                    key-handler.focus();
+                }
+                toggle-ready => { root.party-toggle-ready(); key-handler.focus(); }
+                kick-peer(pid) => { root.party-kick-peer(pid); key-handler.focus(); }
+                transfer-host(pid) => { root.party-transfer-host(pid); key-handler.focus(); }
+                send-chat(t) => { root.party-send-chat(t); }
+                send-reaction(r) => { root.party-send-reaction(r); key-handler.focus(); }
+                voice-toggle-call => { root.voice-toggle-call(); key-handler.focus(); }
+                voice-toggle-test => { root.voice-toggle-test(); key-handler.focus(); }
+                voice-toggle-mute => { root.voice-toggle-mute(); key-handler.focus(); }
+                voice-toggle-deafen => { root.voice-toggle-deafen(); key-handler.focus(); }
+                voice-toggle-ducking => { root.voice-toggle-ducking(); key-handler.focus(); }
+                user-activity => { root.top-bar-activity(); }
+            }
+        }
+
+        // 3.1. Перетаскиваемая левая граница активной правой шторки (без потолка, даблклик = сброс)
+        if root.right-drawer-open && !root.debug-open: drawer-split := Rectangle {
+            property <bool> dragging: false;
+            property <bool> did-drag: false;
+            property <length> anchor-x: 0px;
+            property <length> press-x: 0px;
+            property <length> start-w: 0px;
+            property <int> drag-mode: 1;
+
+            x: self.dragging ? self.anchor-x : (root.width - root.drawer-w - 14px);
+            y: root.content-top-h + 8px;
+            width: 8px;
+            height: max(0px, root.height - (root.content-top-h + 8px) - root.effective-dock-h - 10px);
+            background: transparent;
+
+            // Линия подсветки едет строго по фактической левой границе дровера
+            Rectangle {
+                x: ((root.width - root.drawer-w - 10px) - drawer-split.x) - self.width / 2;
+                y: 10px;
+                width: (drawer-split.dragging || dsplit-ta.has-hover) ? 3px : 0px;
+                height: max(0px, parent.height - 20px);
+                border-radius: 1.5px;
+                background: Theme.accent;
+                opacity: drawer-split.dragging ? 0.95 : (dsplit-ta.has-hover ? 0.65 : 0.0);
+                animate opacity { duration: 110ms; }
+            }
+
+            dsplit-ta := TouchArea {
+                mouse-cursor: ew-resize;
+
+                pointer-event(ev) => {
+                    if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                        drawer-split.anchor-x = root.width - root.drawer-w - 14px;
+                        drawer-split.press-x = self.mouse-x;
+                        drawer-split.start-w = root.drawer-w;
+                        drawer-split.drag-mode = root.right-drawer-mode;
+                        drawer-split.did-drag = false;
+                        drawer-split.dragging = true;
+                        root.top-bar-activity();
+                    } else if ((ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up)
+                        || ev.kind == PointerEventKind.cancel) {
+                        let moved = drawer-split.did-drag;
+                        let mode = drawer-split.drag-mode;
+                        drawer-split.dragging = false;
+                        drawer-split.did-drag = false;
+                        if (moved) {
+                            let saved = mode == 0
+                                ? root.settings-drawer-custom-w
+                                : (mode == 1
+                                ? root.playlist-drawer-custom-w
+                                : (mode == 2
+                                ? root.control-drawer-custom-w
+                                : root.chat-drawer-custom-w));
+                            root.right-drawer-width-changed(mode, saved);
+                        }
+                    }
+                }
+
+                moved => {
+                    if (self.pressed && drawer-split.dragging) {
+                        let delta = self.mouse-x - drawer-split.press-x;
+                        if (drawer-split.did-drag || Math.abs(delta / 1px) >= 2.0) {
+                            drawer-split.did-drag = true;
+                            let next = max(root.drawer-min-w, min(root.drawer-max-w, drawer-split.start-w - delta));
+                            if (drawer-split.drag-mode == 0) {
+                                root.settings-drawer-custom-w = next;
+                            } else if (drawer-split.drag-mode == 1) {
+                                root.playlist-drawer-custom-w = next;
+                            } else if (drawer-split.drag-mode == 2) {
+                                root.control-drawer-custom-w = next;
+                            } else if (drawer-split.drag-mode == 3) {
+                                root.chat-drawer-custom-w = next;
+                            }
+                            root.top-bar-activity();
+                        }
+                    }
+                }
+
+                double-clicked => {
+                    let mode = root.right-drawer-mode;
+                    drawer-split.dragging = false;
+                    drawer-split.did-drag = false;
+                    if (mode == 0) {
+                        root.settings-drawer-custom-w = 0px;
+                    } else if (mode == 1) {
+                        root.playlist-drawer-custom-w = 0px;
+                    } else if (mode == 2) {
+                        root.control-drawer-custom-w = 0px;
+                    } else if (mode == 3) {
+                        root.chat-drawer-custom-w = 0px;
+                    }
+                    root.right-drawer-width-changed(mode, 0px);
+                }
+            }
+        }
+
+        // 3.5. Стеклянная карточка Комнаты (плавный 240ms выезд слева внутри главного окна)
+        Rectangle {
+            width: root.room-card-w;
+            height: max(160px, root.height - (root.content-top-h + 8px) - root.effective-dock-h - 12px);
+            x: root.comp-lcard-x;
+            y: root.comp-lcard-y;
+            visible: root.room-card-slide > 0.01;
+            background: transparent;
+
+            RoomCard {
+                x: 0;
+                y: 0;
+                width: 100%;
+                max-card-h: parent.height;
+
+                init => { root.comp-lcard-h = self.height; }
+                changed height => { root.comp-lcard-h = self.height; }
+
+                party-enabled: root.party-enabled;
+                in-room: root.party-in-room;
+                room-id: root.party-room-id;
+                fingerprint: root.party-fingerprint;
+                wss-status: root.party-wss-status;
+                wss-online: root.party-wss-online;
+                ping-label: root.party-ping-label;
+                is-host: root.party-is-host;
+                controls-locked: root.party-controls-locked;
+                nickname-input <=> root.party-nickname-input;
+                invite-input <=> root.party-invite-input;
+                watch-in-shared: root.party-watch-in-shared;
+                watch-is-initiator: root.party-watch-is-initiator;
+                watch-has-active: root.party-watch-has-active;
+                watch-kind-label: root.party-watch-kind-label;
+                watch-host-name: root.party-watch-host-name;
+                watch-title: root.party-watch-title;
+                watch-detail: root.party-watch-detail;
+                watch-can-share: root.party-watch-can-share;
+                watch-has-media: root.has-shareable-media;
+                p2p-enabled: root.p2p-enabled;
+                p2p-broadcasting: root.p2p-broadcasting;
+                p2p-watching: root.p2p-watching;
+                p2p-codec-label: root.p2p-codec-label;
+                p2p-viewers: root.p2p-viewers;
+                p2p-hevc-10bit: root.p2p-hevc-10bit;
+                p2p-multi-audio: root.p2p-multi-audio;
+
+                close => {
+                    root.room-card-open = false;
+                    key-handler.focus();
+                }
+                open-net-settings => {
+                    root.room-card-open = false;
+                    if (root.right-drawer-mode == 2 && !ControlState.is-detached) {
+                        root.control-panel-open = false;
+                    }
+                    root.settings-section = 2;
+                    root.right-drawer-mode = 0;
+                    root.right-drawer-open = true;
+                    root.top-bar-activity();
+                    key-handler.focus();
+                }
+                create-room(nick) => { root.party-create-room(nick); key-handler.focus(); }
+                join-room(nick, inv) => { root.party-join-room(nick, inv); key-handler.focus(); }
+                paste-invite => { root.party-paste-invite(); }
+                leave-room => { root.party-leave-room(); key-handler.focus(); }
+                copy-invite => { root.party-copy-invite(); key-handler.focus(); }
+                toggle-lock => { root.party-toggle-lock(); key-handler.focus(); }
+                share-watch => { root.party-share-watch(); key-handler.focus(); }
+                join-watch => { root.party-join-watch(); key-handler.focus(); }
+                leave-watch => { root.party-leave-watch(); key-handler.focus(); }
+                p2p-toggle-broadcast => { root.p2p-toggle-broadcast(); key-handler.focus(); }
+                p2p-toggle-watch => { root.p2p-toggle-watch(); key-handler.focus(); }
+                p2p-toggle-codec => { root.p2p-toggle-codec(); key-handler.focus(); }
+                p2p-toggle-multi-audio => { root.p2p-toggle-multi-audio(); key-handler.focus(); }
+                user-activity => { root.top-bar-activity(); }
+            }
+        }
+
+        // 4.8. Всплывающая карточка Signal Path над бейджем качества в PlayerBar
+        if !root.is-mini && root.signal-path-open && root.has-video: TouchArea {
+            x: 0;
+            y: root.content-top-h;
+            width: 100%;
+            height: root.height - root.content-top-h - root.effective-dock-h;
+            clicked => {
+                root.signal-path-open = false;
+                key-handler.focus();
+            }
+        }
+
+        if !root.is-mini && root.signal-path-open && root.has-video: SignalPathPopover {
+            x: max(14px, root.width - self.width - 28px);
+            y: max(root.content-top-h + 8px, root.height - root.effective-dock-h - self.height - 10px);
+            tier: root.signal-path-tier;
+            summary: root.signal-path-summary;
+            stages: root.signal-path-stages;
+
+            open-audio-controls => {
+                root.signal-path-open = false;
+                root.open-audio-controls();
+                key-handler.focus();
+            }
+            close => {
+                root.signal-path-open = false;
+                key-handler.focus();
+            }
+        }
+
+        // 4.9. Универсальная выдвижная полоска фоновых задач плагинов и приглашений Watch-Party
+        PluginTaskBar {
+            x: 0;
+            y: root.comp-task-y;
+            width: 100%;
+            opacity: root.comp-task-opacity;
+            visible: root.task-bar-t > 0.01 && root.top-t > 0.01;
+
+            plugin-id: root.plugin-task-plugin-id;
+            title: root.plugin-task-title;
+            detail: root.plugin-task-detail;
+            progress: root.plugin-task-progress;
+            status: root.plugin-task-status;
+            can-cancel: root.plugin-task-can-cancel;
+            has-result: root.plugin-task-has-result;
+
+            invite-visible: root.party-invite-visible;
+            invite-kind-label: root.party-invite-kind-label;
+            invite-host-name: root.party-invite-host-name;
+            invite-title: root.party-invite-title;
+            invite-detail: root.party-invite-detail;
+
+            cancel-task => {
+                root.plugin-task-cancel();
+                key-handler.focus();
+            }
+            open-result => {
+                root.plugin-task-open-result();
+                key-handler.focus();
+            }
+            open-folder => {
+                root.plugin-task-open-folder();
+                key-handler.focus();
+            }
+            dismiss => {
+                root.plugin-task-dismiss();
+                key-handler.focus();
+            }
+            invite-accept => {
+                root.party-accept-invite();
+                key-handler.focus();
+            }
+            invite-decline => {
+                root.party-decline-invite();
+                key-handler.focus();
+            }
+            user-activity => { root.top-bar-activity(); }
+        }
+
+        // 5. Верхний студийный бар (независимый hover + плавный 360ms слайд)
+        top-bar := TopBar {
+            x: 0;
+            y: root.comp-top-y;
+            width: 100%;
+            opacity: root.top-t;
+            glass-surface: root.is-video-canvas || root.web-top-autohide;
+
+            active-nav: root.active-nav;
+            is-mini: root.is-mini;
+            is-pinned: root.is-pinned;
+            is-maximized: root.is-maximized;
+            settings-open: root.right-drawer-open && root.right-drawer-mode == 0;
+            room-active: root.room-card-open;
+            chat-active: root.right-drawer-open && root.right-drawer-mode == 3;
+
+            party-in-room: root.party-in-room;
+            party-chat-unread: root.party-chat-unread;
+            party-room-id: root.party-room-id;
+            party-peers-count: root.party-peers.length;
+            party-wss-online: root.party-wss-online;
+            party-watch-in-shared: root.party-watch-in-shared;
+            party-can-share: root.party-watch-can-share;
+            has-shareable-media: root.has-shareable-media;
+
+            turn-active: root.turn-mode != 0;
+            adblock-active: root.adblock-enabled;
+            update-available: UpdatesState.has-update || UpdatesState.ready-to-apply;
+            update-version: UpdatesState.available-version;
+
+            web-active: root.web-active;
+            web-bookmarked: root.web-bookmarked;
+
+            omnibox-provider-label: root.omnibox-provider-label;
+            omnibox-provider-icon: root.omnibox-provider-icon;
+            omnibox-provider-active: root.omnibox-provider-active;
+            omnibox-placeholder: root.omnibox-placeholder;
+            search-query <=> root.search-query;
+
+            home-clicked => {
+                root.room-card-open = false;
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                root.nav-selected(2);
+                key-handler.focus();
+            }
+            nav-selected(idx) => {
+                root.room-card-open = false;
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                root.nav-selected(idx);
+                key-handler.focus();
+            }
+            room-clicked => {
+                root.omnibox-close();
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                root.room-card-open = !root.room-card-open;
+                root.top-bar-activity();
+                key-handler.focus();
+            }
+            chat-clicked => {
+                root.omnibox-close();
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                if (root.right-drawer-open && root.right-drawer-mode == 3) {
+                    root.right-drawer-open = false;
+                } else {
+                    root.room-card-open = false;
+                    if (root.right-drawer-mode == 2 && !ControlState.is-detached) {
+                        root.control-panel-open = false;
+                    }
+                    root.right-drawer-mode = 3;
+                    root.right-drawer-open = true;
+                    root.party-chat-toast-visible = false;
+                    root.party-chat-opened();
+                }
+                root.top-bar-activity();
+                key-handler.focus();
+            }
+            party-share-watch => {
+                root.party-share-watch();
+                key-handler.focus();
+            }
+            omnibox-cycle-provider => {
+                root.omnibox-cycle-provider();
+            }
+            search-changed(q) => { root.search-changed(q); }
+            search-submitted(q) => {
+                root.search-submitted(q);
+                key-handler.focus();
+            }
+            search-paste => {
+                root.search-paste();
+                key-handler.focus();
+            }
+            web-force-sync => {
+                root.web-force-sync();
+                key-handler.focus();
+            }
+            web-toggle-bookmark => {
+                root.web-toggle-bookmark();
+                key-handler.focus();
+            }
+            web-reload => {
+                root.web-reload();
+                key-handler.focus();
+            }
+            web-not-ad => {
+                root.web-not-ad();
+                key-handler.focus();
+            }
+            web-close => {
+                root.web-close();
+                key-handler.focus();
+            }
+            turn-quick-clicked => {
+                root.turn-quick-clicked();
+                key-handler.focus();
+            }
+            adblock-quick-clicked => {
+                root.adblock-quick-clicked();
+                key-handler.focus();
+            }
+            update-badge-clicked => {
+                root.omnibox-close();
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                root.room-card-open = false;
+                if (root.right-drawer-mode == 2 && !ControlState.is-detached) {
+                    root.control-panel-open = false;
+                }
+                UpdatesState.active-subtab = 0;
+                root.settings-section = 10;
+                root.right-drawer-mode = 0;
+                root.right-drawer-open = true;
+                root.top-bar-activity();
+                key-handler.focus();
+            }
+            toggle-pin => {
+                root.is-pinned = !root.is-pinned;
+                root.top-bar-activity();
+                key-handler.focus();
+            }
+            toggle-mini => {
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                root.toggle-mini();
+                key-handler.focus();
+            }
+            toggle-settings => {
+                root.omnibox-close();
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                if (root.right-drawer-open && root.right-drawer-mode == 0) {
+                    root.right-drawer-open = false;
+                } else {
+                    root.room-card-open = false;
+                    if (root.right-drawer-mode == 2 && !ControlState.is-detached) {
+                        root.control-panel-open = false;
+                    }
+                    root.settings-section = -1;
+                    root.right-drawer-mode = 0;
+                    root.right-drawer-open = true;
+                }
+                root.top-bar-activity();
+                key-handler.focus();
+            }
+            start-window-drag => { root.start-window-drag(); }
+            bar-bg-clicked => {
+                root.omnibox-close();
+                root.room-card-open = false;
+                key-handler.focus();
+            }
+            minimize-window => { root.minimize-window(); }
+            maximize-window => { root.maximize-window(); }
+            close-window => { root.close-window(); }
+            user-activity => { root.top-bar-activity(); }
+        }
+
+        // Всплывающая кнопка пропуска опенинга
+        if root.skip-op-visible: Rectangle {
+            width: min(240px * Theme.ui-scale, root.width - 32px);
+            height: 44px * Theme.ui-scale;
+            x: root.width - self.width - 20px;
+            y: root.height - (62px * Theme.ui-scale) - (root.effective-dock-h + 2px) * root.dock-slide;
+            border-radius: Theme.radius-md;
+            background: skip-ta.has-hover ? Theme.accent-hover : Theme.accent;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            Text {
+                text: root.skip-op-label;
+                color: Theme.accent-fg;
+                font-size: 14px * Theme.ui-scale;
+                font-weight: 700;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+
+            skip-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.skip-opening();
+                    key-handler.focus();
+                }
+            }
+        }
+
+        // 5.9. Закрытие Slint-меню пилюли плагина по клику мимо (поверх всех слоёв до PlayerBar)
+        if !root.is-mini && PluginsState.pill-visible && PluginsState.pill-menu-open: TouchArea {
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: max(0px, root.height - root.effective-dock-h);
+            clicked => {
+                PluginsState.pill-menu-open = false;
+                key-handler.focus();
+            }
+        }
+
+        // 6. Нижний студийный транспортный док (независимый hover + плавный 360ms слайд)
+        player-bar := PlayerBar {
+            x: 0;
+            y: root.height + 4px - (self.height + 4px) * root.dock-slide;
+            width: 100%;
+            opacity: root.dock-slide;
+            glass-surface: root.is-video-canvas;
+
+            has-video: root.has-video;
+            is-audio-mode: root.is-audio-mode;
+            has-audio-cover: root.has-audio-cover;
+            audio-cover: root.audio-cover;
+            has-waveform: root.has-waveform;
+            waveform-bg: root.waveform-bg;
+            waveform-fg: root.waveform-fg;
+            has-scrub-preview: root.has-scrub-preview;
+            scrub-preview-frame: root.scrub-preview-frame;
+            signal-path-active: root.signal-path-open;
+
+            is-playing: root.is-playing;
+            is-stopped: root.is-stopped;
+            is-mini: root.is-mini;
+            is-fullscreen: root.is-fullscreen;
+            is-muted: root.is-muted;
+            repeat-mode: root.repeat-mode;
+            shuffle-enabled: root.shuffle-enabled;
+            favorite-active: root.favorite-active;
+            tracks-active: root.control-panel-open;
+            queue-active: (root.right-drawer-open && root.right-drawer-mode == 1)
+                || (PlaylistState.is-detached && PlaylistState.is-visible);
+            queue-count: root.queue-count;
+
+            media-title: (root.has-video || root.web-active) ? root.media-title : "OPVS";
+            media-subtitle: root.status-text;
+            position: root.position;
+            duration: root.duration;
+            pos-text: root.pos-text;
+            dur-text: root.dur-text;
+            volume: root.volume;
+            volume-max: root.volume-max;
+
+            quality-badge: root.quality-badge;
+            quality-line1: root.quality-line1;
+            quality-line2: root.quality-line2;
+            quality-hires: root.quality-hires;
+
+            play-clicked => { root.play-clicked(); key-handler.focus(); }
+            pause-clicked => { root.pause-clicked(); key-handler.focus(); }
+            stop-clicked => { root.stop-clicked(); key-handler.focus(); }
+            step-press(dir) => { root.step-press(dir); key-handler.focus(); }
+            step-release(dir, inside) => { root.step-release(dir, inside); key-handler.focus(); }
+            step-cancel => { root.step-cancel(); key-handler.focus(); }
+            toggle-shuffle => { root.toggle-shuffle(); key-handler.focus(); }
+            cycle-repeat => { root.cycle-repeat(); key-handler.focus(); }
+            toggle-favorite => { root.toggle-favorite(); key-handler.focus(); }
+            seek-to(s) => { root.seek-to(s); key-handler.focus(); }
+            seek-relative(d) => { root.seek-relative(d); key-handler.focus(); }
+            timeline-preview-request(s) => { root.timeline-preview-request(s); }
+            set-volume(v) => { root.set-volume(v); key-handler.focus(); }
+            toggle-mute => { root.toggle-mute(); key-handler.focus(); }
+            open-tracks => {
+                root.omnibox-close();
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                root.toggle-control-panel();
+                root.dock-bar-activity();
+                key-handler.focus();
+            }
+            open-queue => {
+                root.omnibox-close();
+                root.signal-path-open = false;
+                root.cover-lightbox-open = false;
+                root.toggle-playlist-panel();
+                root.dock-bar-activity();
+                key-handler.focus();
+            }
+            toggle-signal-path => {
+                root.omnibox-close();
+                root.room-card-open = false;
+                root.cover-lightbox-open = false;
+                root.signal-path-open = !root.signal-path-open;
+                root.dock-bar-activity();
+                key-handler.focus();
+            }
+            open-audio-stage => {
+                if (root.has-video && root.is-audio-mode) {
+                    if (root.has-audio-cover) {
+                        root.omnibox-close();
+                        root.room-card-open = false;
+                        root.signal-path-open = false;
+                        root.cover-lightbox-open = !root.cover-lightbox-open;
+                    } else {
+                        root.nav-selected(0);
+                    }
+                } else if (root.has-video || root.web-active) {
+                    root.nav-selected(0);
+                }
+                key-handler.focus();
+            }
+            toggle-fullscreen => { root.toggle-fullscreen(); key-handler.focus(); }
+            user-activity => { root.dock-bar-activity(); }
+        }
+
+        // 6.2. Встроенный стеклянный выпадающий список Омнибокса (единый Layer 3 Blur / Skia blur контур)
+        if root.omni-visible: TouchArea {
+            x: 0;
+            y: root.content-top-h;
+            width: 100%;
+            height: max(0px, root.height - root.content-top-h);
+            clicked => {
+                root.omnibox-close();
+                key-handler.focus();
+            }
+        }
+
+        if root.omni-t > 0.01: OmniboxPopup {
+            x: root.comp-omni-x;
+            y: root.comp-omni-y;
+            width: root.comp-omni-w;
+            height: root.comp-omni-h;
+            opacity: root.omni-t;
+            items: root.omnibox-items;
+            busy: root.omnibox-busy;
+            query: root.search-query;
+
+            select-item(idx) => {
+                root.omnibox-select-item(idx);
+                key-handler.focus();
+            }
+            close => {
+                root.omnibox-close();
+                key-handler.focus();
+            }
+            user-activity => { root.top-bar-activity(); }
+        }
+
+        // 6.5. Попап-лайтбокс обложки альбома в родном разрешении (клик по обложке в аудио-режиме)
+        if !root.is-mini && root.cover-lightbox-open && root.is-audio-mode && root.has-audio-cover: Rectangle {
+            property <length> max-w: max(220px, root.width - 96px);
+            property <length> max-h: max(220px, root.height - 148px);
+            property <length> native-side: max(root.audio-cover.width, root.audio-cover.height) * 1px;
+            property <length> box-side: min(min(self.max-w, self.max-h), max(340px, self.native-side));
+
+            x: 0;
+            y: 0;
+            width: 100%;
+            height: 100%;
+            background: #000000cc;
+
+            TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.cover-lightbox-open = false;
+                    key-handler.focus();
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 14px;
+                padding: 24px;
+
+                HorizontalLayout {
+                    alignment: center;
+
+                    Rectangle {
+                        width: parent.width < box-side ? parent.width : box-side;
+                        height: box-side;
+                        border-radius: Theme.radius-lg;
+                        background: Theme.bg-bar;
+                        border-width: 1px;
+                        border-color: #ffffff28;
+                        clip: true;
+
+                        Image {
+                            width: 100%;
+                            height: 100%;
+                            source: root.audio-cover;
+                            image-fit: contain;
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.cover-lightbox-open = false;
+                                key-handler.focus();
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 3px;
+                    alignment: center;
+
+                    Text {
+                        text: root.media-title;
+                        color: #ffffff;
+                        font-size: 16px * Theme.ui-scale;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+
+                    if root.audio-artist != "" || root.audio-album != "": Text {
+                        text: root.audio-artist != "" && root.audio-album != ""
+                            ? (root.audio-artist + "  ·  " + root.audio-album)
+                            : (root.audio-artist != "" ? root.audio-artist : root.audio-album);
+                        color: #ffffffa8;
+                        font-size: 13px * Theme.ui-scale;
+                        font-weight: 500;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            // Кнопка закрытия в правом верхнем углу
+            Rectangle {
+                x: parent.width - self.width - 20px;
+                y: 20px;
+                width: 36px;
+                height: 36px;
+                border-radius: 18px;
+                background: lb-cls-ta.has-hover ? #ffffff30 : #00000080;
+                border-width: 1px;
+                border-color: #ffffff28;
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.close;
+                    size: 16px;
+                    icon-color: #ffffff;
+                }
+
+                lb-cls-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.cover-lightbox-open = false;
+                        key-handler.focus();
+                    }
+                }
+            }
+        }
+    }
+}

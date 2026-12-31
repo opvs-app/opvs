@@ -1,0 +1,783 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { OpvsScrollView } from "scroll_view.slint";
+import { OpvsTextInput } from "text_input.slint";
+
+export struct PartyPeerItem {
+    peer-id: string,
+    nickname: string,
+    is-host: bool,
+    ready: bool,
+    watching: bool,
+    sas-code: string,
+    latency-ms: int,
+}
+
+export struct PartyChatItem {
+    sender: string,
+    text: string,
+    is-system: bool,
+}
+
+component ChatBtn inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph: "";
+    in property <bool> active: false;
+    in property <bool> is-danger: false;
+    callback clicked();
+
+    min-width: 0px;
+    height: 28px;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover
+        ? (root.is-danger ? Theme.danger : (root.active ? Theme.accent-hover : Theme.glass-control-hover))
+        : (root.active ? Theme.accent : Theme.glass-control);
+    border-width: 1px;
+    border-color: (root.active || (ta.has-hover && root.is-danger)) ? transparent : Theme.glass-hairline;
+    clip: true;
+    animate background { duration: 110ms; }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: (root.glyph != "" && root.label != "") ? 5px : 0px;
+        alignment: center;
+
+        if root.glyph != "": VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: root.glyph;
+                size: 13px;
+                filled: root.active;
+                icon-color: (ta.has-hover && root.is-danger)
+                    ? #ffffff
+                    : (root.active ? Theme.accent-fg : Theme.text-primary);
+            }
+        }
+
+        if root.label != "": Text {
+            text: root.label;
+            color: (ta.has-hover && root.is-danger)
+                ? #ffffff
+                : (root.active ? Theme.accent-fg : Theme.text-primary);
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ChatDrawer inherits Rectangle {
+    in property <string> room-id: "";
+    in property <string> wss-status: "";
+    in property <string> ping-label: "";
+    in property <bool> is-host: false;
+    in property <bool> local-ready: false;
+    in property <[PartyPeerItem]> peers: [];
+    in property <[PartyChatItem]> chat: [];
+    in-out property <bool> participants-expanded: false;
+
+    in property <bool> voice-enabled: true;
+    in property <bool> voice-in-call: false;
+    in property <bool> voice-loopback: false;
+    in property <bool> voice-muted: false;
+    in property <bool> voice-deafened: false;
+    in property <bool> voice-speaking: false;
+    in property <float> voice-mic-level: 0.0;
+    in property <bool> voice-ducking: true;
+
+    callback close();
+    callback toggle-ready();
+    callback kick-peer(string);
+    callback transfer-host(string);
+    callback send-chat(string);
+    callback send-reaction(string);
+    callback voice-toggle-call();
+    callback voice-toggle-test();
+    callback voice-toggle-mute();
+    callback voice-toggle-deafen();
+    callback voice-toggle-ducking();
+    callback user-activity();
+
+    property <string> chat-draft: "";
+    property <bool> react-picker-open: false;
+    property <bool> peers-open: root.participants-expanded && root.peers.length > 0;
+    property <float> peers-open-t: root.peers-open ? 1.0 : 0.0;
+    animate peers-open-t {
+        duration: 280ms;
+        easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+    }
+
+    background: Theme.bg-glass;
+    backdrop-blur: Theme.glass-blur;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.glass-rim;
+    clip: true;
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.55;
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 44px;
+        background: @linear-gradient(180deg, Theme.glass-sheen-top 0%, transparent 100%);
+    }
+
+    TouchArea {
+        changed mouse-x => { root.user-activity(); }
+        changed mouse-y => { root.user-activity(); }
+    }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 9px;
+
+        // Шапка дровера
+        HorizontalLayout {
+            vertical-stretch: 0;
+            height: 30px;
+            spacing: 7px;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                PhIcon {
+                    glyph: Icons.chat;
+                    size: 17px;
+                    filled: true;
+                    icon-color: Theme.accent;
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: Tr.chat-drawer-title;
+                color: Theme.text-primary;
+                font-size: 14px;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.ping-label != "" || root.wss-status != "": Text {
+                horizontal-stretch: 0;
+                text: root.ping-label != "" ? root.ping-label : root.wss-status;
+                color: Theme.accent;
+                font-family: Theme.font-mono;
+                font-size: 11px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 7px;
+                    background: cls-ta.has-hover ? Theme.glass-control-hover : transparent;
+
+                    PhIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.close;
+                        size: 15px;
+                        icon-color: Theme.text-muted;
+                    }
+
+                    cls-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 0;
+            height: 1px;
+            background: Theme.glass-hairline;
+        }
+
+        // 1-строчный Войс-бар
+        if root.voice-enabled: Rectangle {
+            vertical-stretch: 0;
+            height: 38px;
+            border-radius: Theme.radius-md;
+            background: Theme.glass-card;
+            border-width: 1px;
+            border-color: root.voice-speaking ? Theme.accent : Theme.glass-hairline;
+
+            HorizontalLayout {
+                padding-left: 9px;
+                padding-right: 6px;
+                spacing: 5px;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 28px;
+                    alignment: center;
+
+                    mic-bg := Rectangle {
+                        height: 5px;
+                        border-radius: 2.5px;
+                        background: Theme.glass-well;
+                        clip: true;
+
+                        Rectangle {
+                            x: 0;
+                            y: 0;
+                            height: parent.height;
+                            width: mic-bg.width * min(1.0, max(0.0, root.voice-mic-level));
+                            border-radius: 2.5px;
+                            background: root.voice-muted ? Theme.danger : Theme.accent;
+                            animate width { duration: 45ms; }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    ChatBtn {
+                        width: 68px;
+                        height: 26px;
+                        label: root.voice-in-call ? Tr.voice-leave : Tr.voice-join;
+                        active: !root.voice-in-call;
+                        is-danger: root.voice-in-call;
+                        clicked => { root.voice-toggle-call(); }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 28px;
+                        height: 26px;
+                        border-radius: 6px;
+                        background: root.voice-muted
+                            ? Theme.danger
+                            : (m-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control);
+                        border-width: 1px;
+                        border-color: root.voice-muted ? transparent : Theme.glass-hairline;
+
+                        PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: root.voice-muted ? Icons.mic-off : Icons.mic;
+                            size: 14px;
+                            icon-color: root.voice-muted ? #ffffff : Theme.text-primary;
+                        }
+
+                        m-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.voice-toggle-mute(); }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 28px;
+                        height: 26px;
+                        border-radius: 6px;
+                        background: root.voice-deafened
+                            ? Theme.danger
+                            : (d-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control);
+                        border-width: 1px;
+                        border-color: root.voice-deafened ? transparent : Theme.glass-hairline;
+
+                        PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Icons.headphones;
+                            size: 14px;
+                            icon-color: root.voice-deafened ? #ffffff : Theme.text-primary;
+                        }
+
+                        d-ta := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.voice-toggle-deafen(); }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    ChatBtn {
+                        width: 30px;
+                        height: 26px;
+                        label: "D";
+                        active: root.voice-ducking;
+                        clicked => { root.voice-toggle-ducking(); }
+                    }
+                }
+            }
+        }
+
+        // Сворачиваемый спойлер «Участники (N)» + быстрая кнопка «Я готов»
+        Rectangle {
+            vertical-stretch: 0;
+            border-radius: Theme.radius-md;
+            background: root.peers-open ? Theme.glass-card-open : Theme.glass-card;
+            border-width: 1px;
+            border-color: root.peers-open ? Theme.accent : Theme.glass-hairline;
+            clip: true;
+            animate border-color { duration: 180ms; }
+
+            VerticalLayout {
+                spacing: 0px;
+
+                Rectangle {
+                    vertical-stretch: 0;
+                    height: 36px;
+                    background: sp-ta.has-hover ? Theme.glass-card-hover : transparent;
+                    animate background { duration: 130ms; }
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 6px;
+                        spacing: 6px;
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            background: transparent;
+
+                            HorizontalLayout {
+                                padding-left: 2px;
+                                padding-right: 6px;
+                                spacing: 7px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    PhIcon {
+                                        glyph: Icons.users;
+                                        size: 14px;
+                                        filled: root.peers-open;
+                                        icon-color: Theme.accent;
+                                    }
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    text: Tr.peers-title + " (" + root.peers.length + ")";
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    PhIcon {
+                                        glyph: root.peers-open ? Icons.caret-up : Icons.caret-down;
+                                        size: 12px;
+                                        icon-color: root.peers-open ? Theme.accent : Theme.text-muted;
+                                    }
+                                }
+                            }
+
+                            sp-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.participants-expanded = !root.participants-expanded;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+
+                            ChatBtn {
+                                height: 24px;
+                                glyph: Icons.check;
+                                label: root.local-ready ? Tr.ready-on : Tr.ready-off;
+                                active: root.local-ready;
+                                clicked => { root.toggle-ready(); }
+                            }
+                        }
+                    }
+                }
+
+                if root.peers-open || root.peers-open-t > 0.005: Rectangle {
+                    vertical-stretch: 0;
+                    height: 1px;
+                    background: Theme.glass-hairline;
+                    opacity: root.peers-open-t;
+                }
+
+                if root.peers-open || root.peers-open-t > 0.005: Rectangle {
+                    property <length> list-h: min(186px, root.peers.length * 56px + max(0, root.peers.length - 1) * 5px);
+
+                    vertical-stretch: 0;
+                    height: (self.list-h + 12px) * root.peers-open-t;
+                    clip: true;
+                    background: transparent;
+
+                    OpvsScrollView {
+                        x: 6px;
+                        y: 6px;
+                        width: max(0px, parent.width - 12px);
+                        height: parent.list-h;
+                        opacity: min(1.0, root.peers-open-t * 1.25);
+                        user-activity => { root.user-activity(); }
+
+                        VerticalLayout {
+                            spacing: 5px;
+                            alignment: start;
+
+                            for peer in root.peers: Rectangle {
+                                height: 56px;
+                                border-radius: 8px;
+                                background: Theme.glass-well;
+                                border-width: 1px;
+                                border-color: (peer.watching || peer.ready) ? Theme.accent : Theme.glass-hairline;
+
+                                VerticalLayout {
+                                    padding-left: 8px;
+                                    padding-right: 8px;
+                                    padding-top: 6px;
+                                    padding-bottom: 6px;
+                                    spacing: 2px;
+
+                                    HorizontalLayout {
+                                        height: 18px;
+                                        spacing: 6px;
+
+                                        if peer.is-host: VerticalLayout {
+                                            horizontal-stretch: 0;
+                                            alignment: center;
+
+                                            PhIcon {
+                                                glyph: Icons.crown;
+                                                size: 13px;
+                                                filled: true;
+                                                icon-color: Theme.accent;
+                                            }
+                                        }
+
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            text: peer.nickname;
+                                            color: Theme.text-primary;
+                                            font-size: 12px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        if peer.watching: Text {
+                                            horizontal-stretch: 0;
+                                            text: Tr.party-watching-badge;
+                                            color: Theme.accent;
+                                            font-family: Theme.font-mono;
+                                            font-size: 10.5px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                        }
+
+                                        if peer.latency-ms >= 0: Text {
+                                            horizontal-stretch: 0;
+                                            text: peer.latency-ms + " ms";
+                                            color: Theme.text-muted;
+                                            font-family: Theme.font-mono;
+                                            font-size: 10.5px;
+                                            vertical-alignment: center;
+                                        }
+
+                                        Text {
+                                            horizontal-stretch: 0;
+                                            text: peer.ready ? Tr.peer-ready : Tr.peer-wait;
+                                            color: peer.ready ? Theme.accent : Theme.text-muted;
+                                            font-family: Theme.font-mono;
+                                            font-size: 10.5px;
+                                            font-weight: 700;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    HorizontalLayout {
+                                        height: 24px;
+                                        spacing: 5px;
+
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            text: peer.sas-code != ""
+                                                ? ("SAS: " + peer.sas-code)
+                                                : Tr.peer-you;
+                                            color: peer.sas-code != "" ? Theme.text-muted : Theme.accent;
+                                            font-family: peer.sas-code != "" ? Theme.font-mono : Theme.font-ui;
+                                            font-size: 11px;
+                                            font-weight: peer.sas-code != "" ? 400 : 600;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                        }
+
+                                        if root.is-host && !peer.is-host: VerticalLayout {
+                                            horizontal-stretch: 0;
+                                            alignment: center;
+
+                                            ChatBtn {
+                                                height: 22px;
+                                                label: Tr.make-host-btn;
+                                                clicked => { root.transfer-host(peer.peer-id); }
+                                            }
+                                        }
+
+                                        if root.is-host && !peer.is-host: VerticalLayout {
+                                            horizontal-stretch: 0;
+                                            alignment: center;
+
+                                            ChatBtn {
+                                                height: 22px;
+                                                label: Tr.kick-btn;
+                                                is-danger: true;
+                                                clicked => { root.kick-peer(peer.peer-id); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Лента сообщений
+        OpvsScrollView {
+            vertical-stretch: 1;
+            user-activity => { root.user-activity(); }
+
+            VerticalLayout {
+                spacing: 6px;
+                alignment: start;
+
+                if root.chat.length == 0: Text {
+                    text: Tr.chat-empty;
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    font-weight: 500;
+                }
+
+                for msg in root.chat: Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: msg.is-system ? transparent : Theme.glass-card;
+                    border-width: msg.is-system ? 0px : 1px;
+                    border-color: Theme.glass-hairline;
+
+                    VerticalLayout {
+                        padding-left: msg.is-system ? 2px : 10px;
+                        padding-right: msg.is-system ? 2px : 10px;
+                        padding-top: msg.is-system ? 2px : 6px;
+                        padding-bottom: msg.is-system ? 2px : 6px;
+                        spacing: 2px;
+
+                        if !msg.is-system: Text {
+                            text: msg.sender;
+                            color: Theme.accent;
+                            font-size: 11px;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+
+                        Text {
+                            text: msg.is-system ? ("* " + msg.text) : msg.text;
+                            color: msg.is-system ? Theme.text-muted : Theme.text-primary;
+                            font-size: 12.5px;
+                            font-weight: 500;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Выпадающая полка быстрых реакций
+        if root.react-picker-open: Rectangle {
+            vertical-stretch: 0;
+            height: 34px;
+            border-radius: Theme.radius-md;
+            background: Theme.glass-card-open;
+            border-width: 1px;
+            border-color: Theme.accent;
+
+            HorizontalLayout {
+                padding: 4px;
+                spacing: 4px;
+
+                ChatBtn {
+                    horizontal-stretch: 1;
+                    height: 26px;
+                    label: Tr.react-fire;
+                    clicked => {
+                        root.send-reaction(Tr.react-fire);
+                        root.react-picker-open = false;
+                    }
+                }
+
+                ChatBtn {
+                    horizontal-stretch: 1;
+                    height: 26px;
+                    label: Tr.react-haha;
+                    clicked => {
+                        root.send-reaction(Tr.react-haha);
+                        root.react-picker-open = false;
+                    }
+                }
+
+                ChatBtn {
+                    horizontal-stretch: 1;
+                    height: 26px;
+                    label: Tr.react-pause;
+                    clicked => {
+                        root.send-reaction(Tr.react-pause);
+                        root.react-picker-open = false;
+                    }
+                }
+
+                ChatBtn {
+                    horizontal-stretch: 1;
+                    height: 26px;
+                    label: Tr.react-go;
+                    clicked => {
+                        root.send-reaction(Tr.react-go);
+                        root.react-picker-open = false;
+                    }
+                }
+            }
+        }
+
+        // Строка ввода + пикер реакций + кнопка отправки
+        HorizontalLayout {
+            vertical-stretch: 0;
+            height: 36px;
+            spacing: 6px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                preferred-width: 0px;
+                border-radius: Theme.radius-sm;
+                background: Theme.glass-well;
+                border-width: 1px;
+                border-color: chat-in.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 4px;
+                    spacing: 4px;
+
+                    chat-in := OpvsTextInput {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
+                        text <=> root.chat-draft;
+                        placeholder: Tr.chat-placeholder;
+                        font-size: 12.5px;
+                        accepted => {
+                            if (root.chat-draft != "") {
+                                root.send-chat(root.chat-draft);
+                                root.chat-draft = "";
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 26px;
+                            height: 26px;
+                            border-radius: 6px;
+                            background: root.react-picker-open
+                                ? Theme.accent
+                                : (rp-ta.has-hover ? Theme.glass-control-hover : transparent);
+
+                            PhIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: Icons.heart;
+                                size: 14px;
+                                filled: root.react-picker-open;
+                                icon-color: root.react-picker-open ? Theme.accent-fg : Theme.text-muted;
+                            }
+
+                            rp-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.react-picker-open = !root.react-picker-open; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 0;
+                width: 38px;
+                height: 36px;
+                border-radius: Theme.radius-sm;
+                background: send-ta.has-hover ? Theme.accent-hover : Theme.accent;
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.send;
+                    size: 16px;
+                    filled: true;
+                    icon-color: Theme.accent-fg;
+                }
+
+                send-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (root.chat-draft != "") {
+                            root.send-chat(root.chat-draft);
+                            root.chat-draft = "";
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

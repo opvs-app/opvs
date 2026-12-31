@@ -1,0 +1,223 @@
+import { Theme } from "../themes/default.slint";
+
+// Точные коды глифов Phosphor Icons (сверенные по style.css)
+export global Icons {
+    // Транспорт и плеер
+    out property <string> play: "\u{e3d0}";
+    out property <string> play-circle: "\u{e3d2}";
+    out property <string> pause: "\u{e39e}";
+    out property <string> skip-back: "\u{e5a4}";
+    out property <string> skip-forward: "\u{e5a6}";
+    out property <string> fast-forward: "\u{e6a6}";
+    out property <string> shuffle: "\u{e422}";
+    out property <string> repeat: "\u{e3f6}";
+    out property <string> heart: "\u{e2a8}";
+    out property <string> speaker-high: "\u{e44a}";
+    out property <string> speaker-low: "\u{e44c}";
+    out property <string> speaker-slash: "\u{e45a}";
+    out property <string> sliders: "\u{e434}";
+    out property <string> queue: "\u{e6ac}";
+    out property <string> subtitles: "\u{e1a8}";
+    out property <string> music: "\u{e340}";
+    out property <string> film: "\u{e792}";
+
+    // Навигация и окно
+    out property <string> caret-down: "\u{e136}";
+    out property <string> caret-left: "\u{e138}";
+    out property <string> caret-right: "\u{e13a}";
+    out property <string> caret-up: "\u{e13c}";
+    out property <string> grid: "\u{e464}";
+    out property <string> users: "\u{e4d6}";
+    out property <string> broadcast: "\u{e0f2}";
+    out property <string> search: "\u{e30c}";
+    out property <string> folder-open: "\u{e256}";
+    out property <string> sun: "\u{e472}";
+    out property <string> moon: "\u{e330}";
+    out property <string> pin: "\u{e3e2}";
+    out property <string> pip: "\u{e64c}";
+    out property <string> stack: "\u{e466}";
+    out property <string> fullscreen-in: "\u{e1d0}";
+    out property <string> fullscreen-out: "\u{e1ce}";
+    out property <string> more-vertical: "\u{e208}";
+    out property <string> info: "\u{e2ce}";
+    out property <string> close: "\u{e4f6}";
+
+    // Пати, войс и утилиты (готовый запас под остальные экраны)
+    out property <string> mic: "\u{e326}";
+    out property <string> mic-off: "\u{e328}";
+    out property <string> headphones: "\u{e2a6}";
+    out property <string> chat: "\u{e168}";
+    out property <string> send: "\u{e398}";
+    out property <string> settings: "\u{e272}";
+    out property <string> lock: "\u{e308}";
+    out property <string> unlock: "\u{e30a}";
+    out property <string> globe: "\u{e288}";
+    out property <string> trash: "\u{e4a6}";
+    out property <string> plus: "\u{e3d4}";
+    out property <string> check: "\u{e182}";
+    out property <string> copy: "\u{e1ca}";
+    out property <string> terminal: "\u{eae8}";
+    out property <string> crown: "\u{e614}";
+    out property <string> list: "\u{e2f0}";
+    out property <string> history: "\u{e1a0}";
+    out property <string> waveform: "\u{e802}";
+    out property <string> clipboard: "\u{e196}";
+    out property <string> link: "\u{e2e2}";
+    out property <string> sign-out: "\u{e42a}";
+    out property <string> palette: "\u{e6c8}";
+    out property <string> download: "\u{e20c}";
+    out property <string> eye: "\u{e220}";
+    out property <string> eye-slash: "\u{e224}";
+}
+
+// Чёткая шрифтовая иконка Phosphor (без мыла femtovg на 16-28px)
+export component PhIcon inherits Text {
+    in property <string> glyph;
+    in property <length> size: 19px;
+    in property <color> icon-color: Theme.text-primary;
+    in property <bool> filled: false;
+
+    width: root.size;
+    height: root.size;
+    text: root.glyph;
+    font-family: root.filled ? Theme.font-icon-fill : Theme.font-icon;
+    font-size: root.size;
+    font-weight: 400;
+    color: root.icon-color;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+}
+
+export component IconButton inherits Rectangle {
+    in property <bool> active: false;
+    in property <bool> danger: false;
+    in property <bool> circular: false;
+    callback clicked();
+
+    width: 38px;
+    height: 38px;
+    border-radius: circular ? self.width / 2 : Theme.radius-sm;
+    background: ta.has-hover
+        ? (danger ? Theme.danger : (active ? Theme.accent-hover : Theme.surface-hover))
+        : (active ? Theme.accent : transparent);
+
+    animate background { duration: 120ms; }
+
+    @children
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Пиксельно-чёткие кнопки окна Windows
+export component WindowControls inherits HorizontalLayout {
+    in property <bool> maximized: false;
+    callback minimize();
+    callback maximize();
+    callback close();
+
+    horizontal-stretch: 0;
+    spacing: 2px;
+    alignment: center;
+
+    // Свернуть
+    Rectangle {
+        width: 44px;
+        height: 36px;
+        border-radius: 7px;
+        background: min-ta.has-hover ? Theme.surface-hover : transparent;
+        animate background { duration: 110ms; }
+
+        Rectangle {
+            width: 13px;
+            height: 1.5px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: Theme.text-primary;
+        }
+
+        min-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.minimize(); }
+        }
+    }
+
+    // Развернуть / Восстановить
+    Rectangle {
+        width: 44px;
+        height: 36px;
+        border-radius: 7px;
+        background: max-ta.has-hover ? Theme.surface-hover : transparent;
+        animate background { duration: 110ms; }
+
+        if !root.maximized: Rectangle {
+            width: 12px;
+            height: 12px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: transparent;
+            border-width: 1.5px;
+            border-color: Theme.text-primary;
+            border-radius: 1.5px;
+        }
+
+        if root.maximized: Rectangle {
+            width: 13px;
+            height: 13px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            background: transparent;
+
+            Rectangle {
+                x: 2.5px;
+                y: 0px;
+                width: 10.5px;
+                height: 10.5px;
+                background: transparent;
+                border-width: 1.4px;
+                border-color: Theme.text-primary;
+                border-radius: 1.5px;
+            }
+
+            Rectangle {
+                x: 0px;
+                y: 2.5px;
+                width: 10.5px;
+                height: 10.5px;
+                background: Theme.bg-bar;
+                border-width: 1.4px;
+                border-color: Theme.text-primary;
+                border-radius: 1.5px;
+            }
+        }
+
+        max-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.maximize(); }
+        }
+    }
+
+    // Закрыть (Phosphor X)
+    Rectangle {
+        width: 44px;
+        height: 36px;
+        border-radius: 7px;
+        background: close-ta.has-hover ? Theme.danger : transparent;
+        animate background { duration: 110ms; }
+
+        PhIcon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            glyph: Icons.close;
+            size: 16px;
+            icon-color: close-ta.has-hover ? #ffffff : Theme.text-primary;
+        }
+
+        close-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.close(); }
+        }
+    }
+}

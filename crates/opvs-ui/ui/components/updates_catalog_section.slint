@@ -1,0 +1,741 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+
+export struct CatalogItem {
+    id: string,
+    kind: string, // "plugin" | "skin" | "binary"
+    kind-badge: string, // "PLUGIN" | "SKIN" | "BIN"
+    name: string,
+    version: string,
+    installed-version: string,
+    author: string,
+    description: string,
+    status: string, // "not_installed" | "installed" | "update_available" | "incompatible"
+    missing-deps: string,
+    size-label: string,
+}
+
+export global UpdatesState {
+    in-out property <int> active-subtab: 0; // 0=Updates, 1=Catalog
+    in-out property <string> current-version: "1.0.0";
+    in-out property <bool> is-dev-mode: false;
+    in-out property <bool> check-busy: false;
+    in-out property <bool> has-update: false;
+    in-out property <string> available-version: "";
+    in-out property <string> release-title: "";
+    in-out property <string> release-notes: "";
+    in-out property <string> status-text: "";
+    in-out property <bool> downloading: false;
+    in-out property <float> download-progress: 0.0;
+    in-out property <string> download-detail: "";
+    in-out property <bool> ready-to-apply: false;
+
+    in-out property <bool> auto-check-app: true;
+    in-out property <int> channel-index: 0; // 0=stable, 1=prerelease
+    in-out property <bool> auto-update-adblock: true;
+    in-out property <int> adblock-interval-hours: 24;
+    in-out property <string> adblock-last-label: "";
+    in-out property <bool> adblock-busy: false;
+
+    in-out property <int> catalog-filter: 0; // 0=All, 1=Plugin, 2=Skin, 3=Binary
+    in-out property <bool> catalog-loading: false;
+    in-out property <string> catalog-status: "";
+    in-out property <bool> catalog-busy: false;
+    in-out property <string> catalog-active-id: "";
+    in-out property <float> catalog-progress: 0.0;
+    in-out property <string> catalog-progress-detail: "";
+    in-out property <[CatalogItem]> catalog-items: [];
+
+    callback check-app-updates();
+    callback download-app-update();
+    callback cancel-app-download();
+    callback apply-app-update();
+    callback skip-app-update();
+    callback toggle-auto-check-app();
+    callback select-channel(int);
+    callback toggle-auto-update-adblock();
+    callback select-adblock-interval(int);
+    callback update-adblock-now();
+
+    callback refresh-catalog();
+    callback set-catalog-filter(int);
+    callback install-catalog-item(string);
+    callback uninstall-catalog-item(string);
+    callback cancel-catalog-download();
+}
+
+component UpdSegTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    min-width: 0px;
+    border-radius: 6px;
+    background: root.active
+        ? Theme.accent
+        : (ta.has-hover ? Theme.glass-control : transparent);
+    clip: true;
+    animate background { duration: 120ms; }
+
+    Text {
+        x: 6px;
+        width: max(0px, parent.width - 12px);
+        height: 100%;
+        text: root.label;
+        color: root.active ? Theme.accent-fg : (ta.has-hover ? Theme.text-primary : Theme.text-muted);
+        font-size: 12px * Theme.ui-scale;
+        font-weight: root.active ? 700 : 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component UpdBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    in property <bool> is-danger: false;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    min-width: 0px;
+    height: 30px * Theme.ui-scale;
+    border-radius: Theme.radius-sm;
+    background: !root.enabled
+        ? Theme.glass-well
+        : (ta.has-hover
+        ? (root.is-danger ? Theme.danger : (root.active ? Theme.accent-hover : Theme.glass-control-hover))
+        : (root.active ? Theme.accent : Theme.glass-control));
+    border-width: 1px;
+    border-color: (root.active && root.enabled) || (ta.has-hover && root.is-danger && root.enabled)
+        ? transparent
+        : Theme.glass-hairline;
+    opacity: root.enabled ? 1.0 : 0.55;
+    clip: true;
+    animate background { duration: 110ms; }
+
+    Text {
+        x: 6px;
+        width: max(0px, parent.width - 12px);
+        height: 100%;
+        text: root.label;
+        color: !root.enabled
+            ? Theme.text-muted
+            : (ta.has-hover && root.is-danger
+            ? #ffffff
+            : (root.active ? Theme.accent-fg : Theme.text-primary));
+        font-size: 12px * Theme.ui-scale;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component UpdatesCatalogSection inherits VerticalLayout {
+    spacing: 9px;
+
+    // Переключатель подвкладок: macOS Segmented Control (Обновления | Каталог)
+    Rectangle {
+        height: 32px * Theme.ui-scale;
+        border-radius: 9px;
+        background: Theme.glass-well;
+        border-width: 1px;
+        border-color: Theme.glass-hairline;
+
+        HorizontalLayout {
+            padding: 3px;
+            spacing: 3px;
+
+            UpdSegTab {
+                horizontal-stretch: 1;
+                label: UpdatesState.has-update
+                    ? (Tr.upd-tab-updates + " • v" + UpdatesState.available-version)
+                    : Tr.upd-tab-updates;
+                active: UpdatesState.active-subtab == 0;
+                clicked => { UpdatesState.active-subtab = 0; }
+            }
+
+            UpdSegTab {
+                horizontal-stretch: 1;
+                label: Tr.upd-tab-catalog;
+                active: UpdatesState.active-subtab == 1;
+                clicked => {
+                    UpdatesState.active-subtab = 1;
+                    if (UpdatesState.catalog-items.length == 0 && !UpdatesState.catalog-loading) {
+                        UpdatesState.refresh-catalog();
+                    }
+                }
+            }
+        }
+    }
+
+    // === ВКЛАДКА 0: ОБНОВЛЕНИЯ OPVS И SHIELD ===
+    if UpdatesState.active-subtab == 0: VerticalLayout {
+        spacing: 9px;
+
+        Rectangle {
+            border-radius: 8px;
+            background: Theme.glass-well;
+            border-width: 1px;
+            border-color: UpdatesState.has-update || UpdatesState.ready-to-apply
+                ? Theme.accent
+                : Theme.glass-hairline;
+
+            VerticalLayout {
+                padding: 10px;
+                spacing: 7px;
+
+                HorizontalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: Tr.upd-app-title;
+                        color: Theme.text-primary;
+                        font-size: 13px * Theme.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    Text {
+                        horizontal-stretch: 0;
+                        text: "v" + UpdatesState.current-version;
+                        color: Theme.accent;
+                        font-family: Theme.font-mono;
+                        font-size: 11.5px * Theme.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                if UpdatesState.status-text != "": Text {
+                    text: UpdatesState.status-text;
+                    color: UpdatesState.has-update || UpdatesState.ready-to-apply
+                        ? Theme.accent
+                        : Theme.text-muted;
+                    font-family: Theme.font-mono;
+                    font-size: 11.5px * Theme.ui-scale;
+                    font-weight: 500;
+                    wrap: word-wrap;
+                }
+
+                if UpdatesState.has-update && UpdatesState.release-notes != "": Text {
+                    text: UpdatesState.release-notes;
+                    color: Theme.text-muted;
+                    font-size: 11.5px * Theme.ui-scale;
+                    font-weight: 500;
+                    wrap: word-wrap;
+                }
+
+                if UpdatesState.downloading: VerticalLayout {
+                    spacing: 4px;
+
+                    Rectangle {
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.glass-control;
+                        clip: true;
+
+                        Rectangle {
+                            x: 0;
+                            y: 0;
+                            height: parent.height;
+                            width: parent.width * min(1.0, max(0.0, UpdatesState.download-progress));
+                            border-radius: 3px;
+                            background: Theme.accent;
+                        }
+                    }
+
+                    if UpdatesState.download-detail != "": Text {
+                        text: UpdatesState.download-detail;
+                        color: Theme.text-muted;
+                        font-family: Theme.font-mono;
+                        font-size: 11px * Theme.ui-scale;
+                        overflow: elide;
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 30px * Theme.ui-scale;
+                    spacing: 6px;
+
+                    if !UpdatesState.downloading && !UpdatesState.ready-to-apply: UpdBtn {
+                        horizontal-stretch: 1;
+                        label: UpdatesState.check-busy ? Tr.upd-checking : Tr.upd-check-btn;
+                        active: !UpdatesState.has-update;
+                        enabled: !UpdatesState.check-busy;
+                        clicked => { UpdatesState.check-app-updates(); }
+                    }
+
+                    if UpdatesState.has-update && !UpdatesState.downloading && !UpdatesState.ready-to-apply: UpdBtn {
+                        horizontal-stretch: 1;
+                        label: Tr.upd-download-btn;
+                        active: true;
+                        enabled: !UpdatesState.is-dev-mode;
+                        clicked => { UpdatesState.download-app-update(); }
+                    }
+
+                    if UpdatesState.downloading: UpdBtn {
+                        horizontal-stretch: 1;
+                        label: Tr.upd-cancel-btn;
+                        is-danger: true;
+                        clicked => { UpdatesState.cancel-app-download(); }
+                    }
+
+                    if UpdatesState.ready-to-apply: UpdBtn {
+                        horizontal-stretch: 1;
+                        label: Tr.upd-restart-btn;
+                        active: true;
+                        clicked => { UpdatesState.apply-app-update(); }
+                    }
+
+                    if UpdatesState.has-update && !UpdatesState.downloading && !UpdatesState.ready-to-apply: UpdBtn {
+                        width: 82px * Theme.ui-scale;
+                        label: Tr.upd-skip-btn;
+                        clicked => { UpdatesState.skip-app-update(); }
+                    }
+                }
+
+                if UpdatesState.is-dev-mode: Text {
+                    text: Tr.upd-dev-hint;
+                    color: Theme.text-muted;
+                    font-family: Theme.font-mono;
+                    font-size: 11px * Theme.ui-scale;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        // Настройки автопроверки и канала релизов
+        HorizontalLayout {
+            spacing: 8px;
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: Tr.upd-auto-check;
+                color: Theme.text-primary;
+                font-size: 12.5px * Theme.ui-scale;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            UpdBtn {
+                width: 62px * Theme.ui-scale;
+                height: 28px * Theme.ui-scale;
+                label: UpdatesState.auto-check-app ? Tr.on-label : Tr.off-label;
+                active: UpdatesState.auto-check-app;
+                clicked => { UpdatesState.toggle-auto-check-app(); }
+            }
+        }
+
+        VerticalLayout {
+            spacing: 5px;
+
+            Text {
+                text: Tr.upd-channel;
+                color: Theme.text-muted;
+                font-size: 11.5px * Theme.ui-scale;
+                font-weight: 600;
+            }
+
+            HorizontalLayout {
+                height: 28px * Theme.ui-scale;
+                spacing: 6px;
+
+                UpdBtn {
+                    horizontal-stretch: 1;
+                    height: 28px * Theme.ui-scale;
+                    label: Tr.upd-channel-stable;
+                    active: UpdatesState.channel-index == 0;
+                    clicked => { UpdatesState.select-channel(0); }
+                }
+
+                UpdBtn {
+                    horizontal-stretch: 1;
+                    height: 28px * Theme.ui-scale;
+                    label: Tr.upd-channel-pre;
+                    active: UpdatesState.channel-index == 1;
+                    clicked => { UpdatesState.select-channel(1); }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.glass-hairline;
+        }
+
+        // Автообновление фильтров OPVS Shield
+        VerticalLayout {
+            spacing: 7px;
+
+            Text {
+                text: Tr.upd-shield-title;
+                color: Theme.text-primary;
+                font-size: 13px * Theme.ui-scale;
+                font-weight: 700;
+            }
+
+            if UpdatesState.adblock-last-label != "": Text {
+                text: UpdatesState.adblock-last-label;
+                color: Theme.text-muted;
+                font-family: Theme.font-mono;
+                font-size: 11px * Theme.ui-scale;
+                overflow: elide;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: Tr.upd-shield-auto;
+                    color: Theme.text-primary;
+                    font-size: 12.5px * Theme.ui-scale;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                UpdBtn {
+                    width: 62px * Theme.ui-scale;
+                    height: 28px * Theme.ui-scale;
+                    label: UpdatesState.auto-update-adblock ? Tr.on-label : Tr.off-label;
+                    active: UpdatesState.auto-update-adblock;
+                    clicked => { UpdatesState.toggle-auto-update-adblock(); }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 5px;
+
+                Text {
+                    text: Tr.upd-shield-interval;
+                    color: Theme.text-muted;
+                    font-size: 11.5px * Theme.ui-scale;
+                    font-weight: 600;
+                }
+
+                HorizontalLayout {
+                    height: 28px * Theme.ui-scale;
+                    spacing: 5px;
+
+                    UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: "12h";
+                        active: UpdatesState.adblock-interval-hours == 12;
+                        clicked => { UpdatesState.select-adblock-interval(12); }
+                    }
+
+                    UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: "24h";
+                        active: UpdatesState.adblock-interval-hours == 24;
+                        clicked => { UpdatesState.select-adblock-interval(24); }
+                    }
+
+                    UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: "3d";
+                        active: UpdatesState.adblock-interval-hours == 72;
+                        clicked => { UpdatesState.select-adblock-interval(72); }
+                    }
+
+                    UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: "7d";
+                        active: UpdatesState.adblock-interval-hours == 168;
+                        clicked => { UpdatesState.select-adblock-interval(168); }
+                    }
+                }
+            }
+
+            UpdBtn {
+                height: 29px * Theme.ui-scale;
+                label: UpdatesState.adblock-busy ? Tr.updating-label : Tr.upd-shield-check-now;
+                enabled: !UpdatesState.adblock-busy;
+                clicked => { UpdatesState.update-adblock-now(); }
+            }
+        }
+    }
+
+    // === ВКЛАДКА 1: КАТАЛОГ ПЛАГИНОВ, СКИНОВ И КОМПОНЕНТОВ ===
+    if UpdatesState.active-subtab == 1: VerticalLayout {
+        spacing: 8px;
+
+        HorizontalLayout {
+            height: 29px * Theme.ui-scale;
+            spacing: 6px;
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: UpdatesState.catalog-status != ""
+                    ? UpdatesState.catalog-status
+                    : Tr.upd-tab-catalog;
+                color: Theme.text-muted;
+                font-family: Theme.font-mono;
+                font-size: 11px * Theme.ui-scale;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            UpdBtn {
+                width: 88px * Theme.ui-scale;
+                height: 28px * Theme.ui-scale;
+                label: UpdatesState.catalog-loading ? Tr.loading-label : Tr.refresh-label;
+                enabled: !UpdatesState.catalog-loading;
+                clicked => { UpdatesState.refresh-catalog(); }
+            }
+        }
+
+        // Фильтры: Все | Плагины | Скины | Компоненты
+        HorizontalLayout {
+            height: 28px * Theme.ui-scale;
+            spacing: 4px;
+
+            UpdBtn {
+                horizontal-stretch: 1;
+                height: 28px * Theme.ui-scale;
+                label: Tr.cat-filter-all;
+                active: UpdatesState.catalog-filter == 0;
+                clicked => { UpdatesState.set-catalog-filter(0); }
+            }
+
+            UpdBtn {
+                horizontal-stretch: 1;
+                height: 28px * Theme.ui-scale;
+                label: Tr.cat-filter-plugins;
+                active: UpdatesState.catalog-filter == 1;
+                clicked => { UpdatesState.set-catalog-filter(1); }
+            }
+
+            UpdBtn {
+                horizontal-stretch: 1;
+                height: 28px * Theme.ui-scale;
+                label: Tr.cat-filter-skins;
+                active: UpdatesState.catalog-filter == 2;
+                clicked => { UpdatesState.set-catalog-filter(2); }
+            }
+
+            UpdBtn {
+                horizontal-stretch: 1;
+                height: 28px * Theme.ui-scale;
+                label: Tr.cat-filter-binaries;
+                active: UpdatesState.catalog-filter == 3;
+                clicked => { UpdatesState.set-catalog-filter(3); }
+            }
+        }
+
+        // Полоска загрузки активного элемента каталога
+        if UpdatesState.catalog-busy: Rectangle {
+            border-radius: 8px;
+            background: Theme.glass-well;
+            border-width: 1px;
+            border-color: Theme.accent;
+
+            VerticalLayout {
+                padding: 8px;
+                spacing: 5px;
+
+                HorizontalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: UpdatesState.catalog-progress-detail != ""
+                            ? UpdatesState.catalog-progress-detail
+                            : Tr.loading-label;
+                        color: Theme.text-primary;
+                        font-family: Theme.font-mono;
+                        font-size: 11px * Theme.ui-scale;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    UpdBtn {
+                        width: 72px * Theme.ui-scale;
+                        height: 24px * Theme.ui-scale;
+                        label: Tr.upd-cancel-btn;
+                        is-danger: true;
+                        clicked => { UpdatesState.cancel-catalog-download(); }
+                    }
+                }
+
+                Rectangle {
+                    height: 5px;
+                    border-radius: 2.5px;
+                    background: Theme.glass-control;
+                    clip: true;
+
+                    Rectangle {
+                        x: 0;
+                        y: 0;
+                        height: parent.height;
+                        width: parent.width * min(1.0, max(0.0, UpdatesState.catalog-progress));
+                        border-radius: 2.5px;
+                        background: Theme.accent;
+                    }
+                }
+            }
+        }
+
+        if UpdatesState.catalog-items.length == 0 && !UpdatesState.catalog-loading: Text {
+            text: Tr.cat-empty;
+            color: Theme.text-muted;
+            font-size: 12px * Theme.ui-scale;
+            font-weight: 500;
+            wrap: word-wrap;
+        }
+
+        for item in UpdatesState.catalog-items: Rectangle {
+            border-radius: 8px;
+            background: Theme.glass-well;
+            border-width: 1px;
+            border-color: item.status == "update_available"
+                ? Theme.accent
+                : Theme.glass-hairline;
+
+            VerticalLayout {
+                padding: 9px;
+                spacing: 5px;
+
+                HorizontalLayout {
+                    spacing: 6px;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: item.name;
+                        color: Theme.text-primary;
+                        font-size: 12.5px * Theme.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 0;
+                        height: 19px * Theme.ui-scale;
+                        border-radius: 5px;
+                        background: Theme.glass-control;
+                        border-width: 1px;
+                        border-color: Theme.glass-hairline;
+
+                        HorizontalLayout {
+                            padding-left: 5px;
+                            padding-right: 5px;
+
+                            Text {
+                                text: item.kind-badge;
+                                color: Theme.accent;
+                                font-family: Theme.font-mono;
+                                font-size: 10px * Theme.ui-scale;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: item.installed-version != "" && item.installed-version != item.version
+                        ? ("v" + item.installed-version + " -> v" + item.version + (item.author != "" ? (" • " + item.author) : "") + (item.size-label != "" ? (" • " + item.size-label) : ""))
+                        : ("v" + item.version + (item.author != "" ? (" • " + item.author) : "") + (item.size-label != "" ? (" • " + item.size-label) : ""));
+                    color: Theme.text-muted;
+                    font-family: Theme.font-mono;
+                    font-size: 11px * Theme.ui-scale;
+                    overflow: elide;
+                }
+
+                if item.description != "": Text {
+                    text: item.description;
+                    color: Theme.text-muted;
+                    font-size: 11.5px * Theme.ui-scale;
+                    font-weight: 500;
+                    wrap: word-wrap;
+                }
+
+                if item.missing-deps != "": Text {
+                    text: Tr.cat-deps-prefix + item.missing-deps;
+                    color: Theme.accent;
+                    font-family: Theme.font-mono;
+                    font-size: 11px * Theme.ui-scale;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    height: 28px * Theme.ui-scale;
+                    spacing: 6px;
+
+                    if item.status == "not_installed": UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: UpdatesState.catalog-busy && UpdatesState.catalog-active-id == item.id
+                            ? Tr.loading-label
+                            : Tr.cat-install;
+                        active: true;
+                        enabled: !UpdatesState.catalog-busy;
+                        clicked => { UpdatesState.install-catalog-item(item.id); }
+                    }
+
+                    if item.status == "update_available": UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: UpdatesState.catalog-busy && UpdatesState.catalog-active-id == item.id
+                            ? Tr.updating-label
+                            : Tr.cat-update;
+                        active: true;
+                        enabled: !UpdatesState.catalog-busy;
+                        clicked => { UpdatesState.install-catalog-item(item.id); }
+                    }
+
+                    if item.status == "installed": UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: Tr.cat-installed;
+                        enabled: false;
+                    }
+
+                    if item.status == "incompatible": UpdBtn {
+                        horizontal-stretch: 1;
+                        height: 28px * Theme.ui-scale;
+                        label: Tr.cat-incompatible;
+                        enabled: false;
+                    }
+
+                    if item.status == "installed" || item.status == "update_available": UpdBtn {
+                        width: 82px * Theme.ui-scale;
+                        height: 28px * Theme.ui-scale;
+                        label: Tr.cat-uninstall;
+                        is-danger: true;
+                        enabled: !UpdatesState.catalog-busy;
+                        clicked => { UpdatesState.uninstall-catalog-item(item.id); }
+                    }
+                }
+            }
+        }
+    }
+}

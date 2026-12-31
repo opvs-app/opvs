@@ -1,0 +1,75 @@
+[package]
+name = "opvs-app"
+version.workspace = true
+edition.workspace = true
+default-run = "opvs"
+
+[[bin]]
+name = "opvs"
+path = "src/main.rs"
+
+[[bin]]
+name = "gen-icons"
+path = "src/bin/gen_icons.rs"
+
+[dependencies]
+opvs-core = { path = "../opvs-core" }
+opvs-player = { path = "../opvs-player" }
+opvs-ui = { path = "../opvs-ui" }
+mod-library = { path = "../../modules/mod-library" }
+mod-party = { path = "../../modules/mod-party" }
+mod-voice = { path = "../../modules/mod-voice" }
+mod-p2p-stream = { path = "../../modules/mod-p2p-stream" }
+mod-web = { path = "../../modules/mod-web" }
+mod-audio = { path = "../../modules/mod-audio" }
+mod-plugins = { path = "../../modules/mod-plugins" }
+mod-updater = { path = "../../modules/mod-updater" }
+slint.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rfd.workspace = true
+libloading.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+arboard.workspace = true
+image.workspace = true
+sha2.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-core = "0.62"
+windows-numerics = "0.3"
+windows = { version = "0.62", features = [
+    "Foundation",
+    "Graphics_Effects",
+    "Media",
+    "System",
+    "UI",
+    "UI_Composition",
+    "UI_Composition_Desktop",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectComposition",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Graphics_Direct2D",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

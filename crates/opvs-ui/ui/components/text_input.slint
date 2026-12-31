@@ -1,0 +1,113 @@
+import { Theme } from "../themes/default.slint";
+
+/// Глобальный мост для команд редактирования текста (Ctrl+A/C/V/X с любой раскладки
+/// и нативное Win32 ПКМ-меню для всех полей ввода OPVS).
+export global TextEditBridge {
+    in-out property <int> cmd-seq: 0;
+    in-out property <string> cmd-action: ""; // "cut" | "copy" | "paste" | "select_all" | "clear"
+    callback request-menu(bool, bool); // (has-text, read-only)
+    callback focus-delta(int);
+    callback clear-focus();
+    callback set-omnibox-isolated(bool);
+}
+
+/// Универсальное однострочное поле ввода OPVS:
+/// - надёжные Ctrl+C / Ctrl+V / Ctrl+X / Ctrl+A на RU и EN раскладках;
+/// - нативное Win32 ПКМ-меню (Вырезать / Копировать / Вставить / Выделить всё / Очистить).
+export component OpvsTextInput inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <string> font-family: Theme.font-ui;
+    in property <length> font-size: 13px * Theme.ui-scale;
+    in property <int> font-weight: 400;
+    in property <color> text-color: Theme.text-primary;
+    in property <color> placeholder-color: Theme.text-muted;
+    in property <bool> read-only: false;
+    out property <bool> has-focus: ti.has-focus;
+
+    callback edited(string);
+    callback accepted();
+
+    property <int> bridge-seq: TextEditBridge.cmd-seq;
+    property <bool> ti-focused: ti.has-focus;
+
+    changed ti-focused => {
+        TextEditBridge.focus-delta(self.ti-focused ? 1 : -1);
+    }
+
+    changed bridge-seq => {
+        if (ti.has-focus) {
+            if (TextEditBridge.cmd-action == "copy") {
+                ti.copy();
+            } else if (TextEditBridge.cmd-action == "paste") {
+                if (!root.read-only) {
+                    ti.paste();
+                }
+            } else if (TextEditBridge.cmd-action == "cut") {
+                if (!root.read-only) {
+                    ti.cut();
+                }
+            } else if (TextEditBridge.cmd-action == "select_all") {
+                ti.select-all();
+            } else if (TextEditBridge.cmd-action == "clear") {
+                if (!root.read-only && root.text != "") {
+                    root.text = "";
+                    root.edited("");
+                }
+            }
+        }
+    }
+
+    background: transparent;
+    clip: true;
+
+    // TextInput обрабатывает только ЛКМ; ПКМ проваливается сюда и открывает Win32-меню
+    TouchArea {
+        width: 100%;
+        height: 100%;
+
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                if (!ti.has-focus) {
+                    ti.focus();
+                    if (ti.text != "") {
+                        ti.select-all();
+                    }
+                }
+                TextEditBridge.request-menu(ti.text != "", root.read-only);
+            }
+        }
+    }
+
+    if ti.text == "" && root.placeholder != "": Text {
+        x: 0;
+        width: 100%;
+        height: 100%;
+        text: root.placeholder;
+        color: root.placeholder-color;
+        font-family: root.font-family;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ti := TextInput {
+        x: 0;
+        width: 100%;
+        height: 100%;
+        text <=> root.text;
+        color: root.text-color;
+        selection-background-color: Theme.accent;
+        selection-foreground-color: Theme.accent-fg;
+        font-family: root.font-family;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        read-only: root.read-only;
+        single-line: true;
+        vertical-alignment: center;
+
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(); }
+    }
+}

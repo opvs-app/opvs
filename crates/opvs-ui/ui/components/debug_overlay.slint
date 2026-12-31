@@ -1,0 +1,292 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { OpvsScrollView } from "scroll_view.slint";
+
+export struct DebugLogItem {
+    time: string,
+    level: string,
+    text: string,
+}
+
+component DbgActionBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: false;
+    callback clicked();
+
+    height: 32px;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover
+        ? (primary ? Theme.accent-hover : Theme.surface-hover)
+        : (primary ? Theme.accent : Theme.surface);
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+
+        Text {
+            text: root.label;
+            color: primary ? Theme.accent-fg : Theme.text-primary;
+            font-size: 12.5px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component TelemetryCard inherits Rectangle {
+    in property <string> heading;
+    in property <string> body;
+
+    min-width: 0px;
+    preferred-width: 0px;
+    horizontal-stretch: 1;
+    border-radius: Theme.radius-sm;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 5px;
+        alignment: start;
+
+        Text {
+            text: root.heading;
+            color: Theme.accent;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.body;
+            color: Theme.text-primary;
+            font-family: Theme.font-mono;
+            font-size: 12px;
+            font-weight: 500;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component DebugOverlay inherits Rectangle {
+    in property <string> window-info: "";
+    in property <string> player-info: "";
+    in property <string> modules-info: "";
+    in property <[DebugLogItem]> logs: [];
+    in property <bool> frameless-window: false;
+
+    callback copy-dump();
+    callback clear-cache();
+    callback clear-logs();
+    callback close-panel();
+
+    background: root.frameless-window ? Theme.bg-bar : Theme.bg-glass;
+    backdrop-blur: root.frameless-window ? 0px : Theme.glass-blur;
+    border-radius: root.frameless-window ? 0px : Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    // Перехватываем клики, чтобы не проваливались под оверлей
+    TouchArea { }
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        // Шапка дебаггера
+        HorizontalLayout {
+            height: 34px;
+            spacing: 8px;
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: Tr.dbg-title;
+                color: Theme.text-primary;
+                font-family: Theme.font-display;
+                font-size: 14px;
+                font-weight: 700;
+                letter-spacing: 0.8px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            DbgActionBtn {
+                label: Tr.copy-dump-btn;
+                primary: true;
+                clicked => { root.copy-dump(); }
+            }
+
+            DbgActionBtn {
+                label: Tr.dbg-clear-cache;
+                clicked => { root.clear-cache(); }
+            }
+
+            DbgActionBtn {
+                label: Tr.dbg-clear;
+                clicked => { root.clear-logs(); }
+            }
+
+            DbgActionBtn {
+                label: Tr.close-label;
+                clicked => { root.close-panel(); }
+            }
+        }
+
+        // Три карточки живой телеметрии
+        HorizontalLayout {
+            vertical-stretch: 0;
+            spacing: 10px;
+
+            TelemetryCard {
+                horizontal-stretch: 1.0;
+                heading: Tr.dbg-card-window;
+                body: root.window-info;
+            }
+
+            TelemetryCard {
+                horizontal-stretch: 1.4;
+                heading: Tr.dbg-card-player;
+                body: root.player-info;
+            }
+
+            TelemetryCard {
+                horizontal-stretch: 1.4;
+                heading: Tr.dbg-card-modules;
+                body: root.modules-info;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        // Живой поток логов в JetBrains Mono
+        Rectangle {
+            vertical-stretch: 1;
+            border-radius: Theme.radius-sm;
+            background: Theme.bg-canvas;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            clip: true;
+
+            OpvsScrollView {
+                x: 10px;
+                y: 10px;
+                width: max(120px, parent.width - 20px);
+                height: max(60px, parent.height - 20px);
+
+                VerticalLayout {
+                    spacing: 5px;
+                    alignment: start;
+
+                    if root.logs.length == 0: Text {
+                        text: Tr.dbg-log-empty;
+                        color: Theme.text-muted;
+                        font-family: Theme.font-mono;
+                        font-size: 12px;
+                    }
+
+                    for entry in root.logs: HorizontalLayout {
+                        spacing: 10px;
+                        alignment: start;
+
+                        Text {
+                            width: 74px;
+                            text: entry.time;
+                            color: Theme.text-muted;
+                            font-family: Theme.font-mono;
+                            font-size: 12px;
+                            font-weight: 500;
+                        }
+
+                        Text {
+                            width: 52px;
+                            text: entry.level;
+                            color: entry.level == "ERROR"
+                                ? Theme.danger
+                                : (entry.level == "WARN" ? Theme.accent : Theme.text-primary);
+                            font-family: Theme.font-mono;
+                            font-size: 12px;
+                            font-weight: 700;
+                        }
+
+                        Text {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            text: entry.text;
+                            color: entry.level == "ERROR" ? Theme.danger : Theme.text-primary;
+                            font-family: Theme.font-mono;
+                            font-size: 12px;
+                            font-weight: 500;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component DebugWindow inherits Window {
+    title: "OPVS Debug";
+    no-frame: true;
+    preferred-width: 960px;
+    preferred-height: 540px;
+    min-width: 420px;
+    min-height: 240px;
+    background: Theme.bg-canvas;
+    default-font-family: Theme.font-ui;
+    default-font-size: 13.5px * Theme.ui-scale;
+    forward-focus: dbg-keys;
+
+    in-out property <string> window-info: "";
+    in-out property <string> player-info: "";
+    in-out property <string> modules-info: "";
+    in-out property <[DebugLogItem]> logs: [];
+
+    callback copy-dump();
+    callback clear-cache();
+    callback clear-logs();
+    callback close-panel();
+
+    dbg-keys := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape || event.text == Key.F12) {
+                root.close-panel();
+                return accept;
+            }
+            reject
+        }
+
+        DebugOverlay {
+            width: 100%;
+            height: 100%;
+            frameless-window: true;
+            window-info: root.window-info;
+            player-info: root.player-info;
+            modules-info: root.modules-info;
+            logs: root.logs;
+
+            copy-dump => { root.copy-dump(); }
+            clear-cache => { root.clear-cache(); }
+            clear-logs => { root.clear-logs(); }
+            close-panel => { root.close-panel(); }
+        }
+    }
+}

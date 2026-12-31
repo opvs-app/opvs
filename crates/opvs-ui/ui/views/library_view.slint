@@ -1,0 +1,1097 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon, IconButton } from "../components/icons.slint";
+import { OpvsScrollView } from "../components/scroll_view.slint";
+import { OpvsTextInput } from "../components/text_input.slint";
+
+export struct LibraryItem {
+    path: string,
+    title: string,
+    subtitle: string,
+    meta: string,
+    ext: string,
+    is-audio: bool,
+    in-queue: bool,
+    active: bool,
+    color-idx: int,
+    has-thumb: bool,
+    thumb: image,
+}
+
+export struct FolderTreeItem {
+    key: string,
+    name: string,
+    depth: int,
+    count: int,
+    has-children: bool,
+    expanded: bool,
+    active: bool,
+}
+
+component SidebarItem inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph;
+    in property <int> count: 0;
+    in property <bool> active: false;
+    in property <bool> expandable: false;
+    in property <bool> expanded: false;
+    callback clicked();
+    callback toggle-expand();
+
+    height: 38px * Theme.ui-scale;
+    border-radius: 9px;
+    background: active ? Theme.surface-hover : (ta.has-hover ? Theme.surface : transparent);
+    border-width: active ? 1px : 0px;
+    border-color: Theme.border-subtle;
+    animate background { duration: 110ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+        double-clicked => {
+            if (root.expandable) {
+                root.toggle-expand();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: 6px * Theme.ui-scale;
+        padding-right: 10px * Theme.ui-scale;
+        spacing: 7px * Theme.ui-scale;
+
+        // Колонка шеврона — фиксированная, чтобы все иконки сайдбара шли в одну линию
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 18px * Theme.ui-scale;
+                height: 24px * Theme.ui-scale;
+                border-radius: 5px;
+                background: (root.expandable && exp-ta.has-hover) ? Theme.surface-hover : transparent;
+
+                if root.expandable: PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: root.expanded ? Icons.caret-down : Icons.caret-right;
+                    size: 12px * Theme.ui-scale;
+                    icon-color: exp-ta.has-hover ? Theme.accent : Theme.text-muted;
+                }
+
+                exp-ta := TouchArea {
+                    enabled: root.expandable;
+                    mouse-cursor: root.expandable ? pointer : default;
+                    clicked => { root.toggle-expand(); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: root.glyph;
+                size: 18px * Theme.ui-scale;
+                filled: root.active;
+                icon-color: root.active ? Theme.accent : Theme.text-muted;
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: root.active ? Theme.text-primary : Theme.text-muted;
+            font-size: 13.5px * Theme.ui-scale;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.count > 0: Text {
+            horizontal-stretch: 0;
+            text: "" + root.count;
+            color: root.active ? Theme.text-primary : Theme.text-muted;
+            font-family: Theme.font-mono;
+            font-size: 11.5px * Theme.ui-scale;
+            font-weight: root.active ? 700 : 400;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component FolderTreeRow inherits Rectangle {
+    in property <FolderTreeItem> node;
+    callback selected();
+    callback toggle-expand();
+    callback context-menu();
+
+    property <int> clamped-depth: min(5, max(0, root.node.depth));
+
+    height: 30px * Theme.ui-scale;
+    border-radius: 7px;
+    background: root.node.active
+        ? Theme.surface-hover
+        : (row-ta.has-hover ? Theme.surface : transparent);
+    border-width: root.node.active ? 1px : 0px;
+    border-color: root.node.active ? Theme.accent : transparent;
+    animate background { duration: 100ms; }
+
+    row-ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.selected(); }
+        double-clicked => {
+            if (root.node.has-children) {
+                root.toggle-expand();
+            }
+        }
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                root.context-menu();
+            }
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: (18px + root.clamped-depth * 13px) * Theme.ui-scale;
+        padding-right: 8px * Theme.ui-scale;
+        spacing: 5px * Theme.ui-scale;
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: 16px * Theme.ui-scale;
+                height: 22px * Theme.ui-scale;
+                border-radius: 4px;
+                background: (root.node.has-children && caret-ta.has-hover)
+                    ? Theme.surface-hover
+                    : transparent;
+
+                if root.node.has-children: PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: root.node.expanded ? Icons.caret-down : Icons.caret-right;
+                    size: 11px * Theme.ui-scale;
+                    icon-color: caret-ta.has-hover ? Theme.accent : Theme.text-muted;
+                }
+
+                caret-ta := TouchArea {
+                    enabled: root.node.has-children;
+                    mouse-cursor: root.node.has-children ? pointer : default;
+                    clicked => { root.toggle-expand(); }
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: Icons.folder-open;
+                size: 14px * Theme.ui-scale;
+                filled: root.node.active || root.node.expanded;
+                icon-color: root.node.active ? Theme.accent : Theme.text-muted;
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.node.name;
+            color: root.node.active ? Theme.text-primary : Theme.text-muted;
+            font-size: 12.5px * Theme.ui-scale;
+            font-weight: root.node.active ? 700 : 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        if root.node.count > 0: Text {
+            horizontal-stretch: 0;
+            text: "" + root.node.count;
+            color: root.node.active ? Theme.accent : Theme.text-muted;
+            font-family: Theme.font-mono;
+            font-size: 11px * Theme.ui-scale;
+            font-weight: root.node.active ? 700 : 400;
+            vertical-alignment: center;
+        }
+    }
+}
+
+component FilterPill inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph: "";
+    in property <bool> active: false;
+    callback clicked();
+
+    horizontal-stretch: 0;
+    height: 36px * Theme.ui-scale;
+    border-radius: 18px * Theme.ui-scale;
+    background: active ? Theme.accent : (ta.has-hover ? Theme.surface-hover : Theme.surface);
+    border-width: 1px;
+    border-color: active ? Theme.accent : Theme.border-subtle;
+    animate background { duration: 110ms; }
+
+    HorizontalLayout {
+        padding-left: 16px * Theme.ui-scale;
+        padding-right: 16px * Theme.ui-scale;
+        spacing: root.glyph != "" ? 6px : 0px;
+        alignment: center;
+
+        if root.glyph != "": VerticalLayout {
+            alignment: center;
+
+            PhIcon {
+                glyph: root.glyph;
+                size: 15px * Theme.ui-scale;
+                icon-color: root.active ? Theme.accent-fg : Theme.text-primary;
+            }
+        }
+
+        Text {
+            text: root.label;
+            color: root.active ? Theme.accent-fg : Theme.text-primary;
+            font-size: 12.5px * Theme.ui-scale;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component LibraryView inherits Rectangle {
+    in property <[LibraryItem]> items: [];
+    in property <int> total-count: 0;
+    in property <int> window-offset: 0;
+    in property <int> scroll-reset-seq: 0;
+    in property <bool> library-enabled: true;
+    in property <int> active-filter: 0; // 0=Всё, 1=Плейлист, 2=История, 3=Видео, 4=Аудио
+    in property <string> selected-folder-key: "";
+    in property <bool> video-has-folders: false;
+    in property <bool> audio-has-folders: false;
+    in property <bool> video-tree-expanded: false;
+    in property <bool> audio-tree-expanded: false;
+    in property <[FolderTreeItem]> video-folders: [];
+    in property <[FolderTreeItem]> audio-folders: [];
+    in property <int> count-all: 0;
+    in property <int> count-queue: 0;
+    in property <int> count-history: 0;
+    in property <int> count-video: 0;
+    in property <int> count-audio: 0;
+    in-out property <bool> grid-mode: true;
+    in-out property <string> search-query: "";
+
+    callback filter-selected(int);
+    callback toggle-video-tree();
+    callback toggle-audio-tree();
+    callback toggle-folder-expand(int, string);
+    callback select-folder(int, string);
+    callback folder-context-menu(int, string);
+    callback search-changed(string);
+    callback play-item(string);
+    callback item-context-menu(string);
+    callback play-random();
+    callback add-files();
+    in-out property <length> sidebar-custom-w: 0px;
+
+    callback add-folder();
+    callback visible-range-changed(int, int);
+    callback sidebar-width-changed(length);
+    callback bg-clicked();
+
+    property <length> sidebar-min-w: 140px;
+    property <length> sidebar-default-w: min(320px * Theme.ui-scale, max(180px * Theme.ui-scale, root.width * 0.18));
+    property <length> sidebar-max-w: max(root.sidebar-min-w, root.width - 140px);
+    property <length> sidebar-w: max(root.sidebar-min-w, min(root.sidebar-max-w,
+            root.sidebar-custom-w > 0px ? root.sidebar-custom-w : root.sidebar-default-w));
+    property <length> pad-x: min(28px * Theme.ui-scale, max(16px, root.width * 0.022));
+    property <length> area-w: max(140px, root.width - root.sidebar-w - root.pad-x * 2);
+    property <length> content-w: max(240px, root.area-w - 10px);
+
+    // Геометрия виртуального окна: честная высота на любой размер библиотеки + фиксированный пул карточек
+    property <length> grid-gap: 18px * Theme.ui-scale;
+    property <length> grid-target-w: 188px * Theme.ui-scale;
+    property <int> grid-cols: max(2, Math.floor((root.content-w + root.grid-gap) / (root.grid-target-w + root.grid-gap)));
+    property <length> grid-card-w: (root.content-w - (root.grid-cols - 1) * root.grid-gap) / root.grid-cols;
+    property <length> grid-card-h: root.grid-card-w + 58px * Theme.ui-scale;
+    property <length> grid-row-step: max(1px, root.grid-card-h + root.grid-gap);
+    property <length> list-row-h: 52px * Theme.ui-scale;
+    property <length> list-row-step: max(1px, root.list-row-h + 4px);
+    property <length> scroll-top: max(0px, -lib-scroll.content-y);
+    property <length> viewport-h: max(240px, lib-scroll.height);
+    property <length> list-scroll-top: max(0px, root.scroll-top - (32px * Theme.ui-scale + 9px));
+
+    property <int> vis-start: root.grid-mode
+        ? min(root.total-count, max(0, Math.floor(root.scroll-top / root.grid-row-step)) * root.grid-cols)
+        : min(root.total-count, max(0, Math.floor(root.list-scroll-top / root.list-row-step)));
+    property <int> vis-end: root.grid-mode
+        ? min(root.total-count, (max(0, Math.floor((root.scroll-top + root.viewport-h) / root.grid-row-step)) + 1) * root.grid-cols)
+        : min(root.total-count, max(0, Math.floor((root.list-scroll-top + root.viewport-h) / root.list-row-step)) + 1);
+
+    init => { root.visible-range-changed(root.vis-start, root.vis-end); }
+    changed vis-start => { root.visible-range-changed(root.vis-start, root.vis-end); }
+    changed vis-end => { root.visible-range-changed(root.vis-start, root.vis-end); }
+    changed scroll-reset-seq => { lib-scroll.content-y = 0px; }
+
+    background: Theme.bg-canvas;
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.45;
+    }
+
+    TouchArea {
+        clicked => { root.bg-clicked(); }
+    }
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+
+        // 1. Левый сайдбар библиотеки с раскрываемым деревом папок
+        Rectangle {
+            width: root.sidebar-w;
+            background: Theme.bg-sidebar;
+
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                height: 100%;
+                background: Theme.border-subtle;
+            }
+
+            VerticalLayout {
+                padding-left: 14px * Theme.ui-scale;
+                padding-right: 6px * Theme.ui-scale;
+                padding-top: 22px * Theme.ui-scale;
+                padding-bottom: 0px;
+                spacing: 12px * Theme.ui-scale;
+
+                HorizontalLayout {
+                    padding-left: 4px * Theme.ui-scale;
+                    padding-right: 10px * Theme.ui-scale;
+
+                    Text {
+                        text: Tr.nav-library;
+                        color: Theme.text-primary;
+                        font-family: Theme.font-display;
+                        font-size: 19px * Theme.ui-scale;
+                        font-weight: 700;
+                        letter-spacing: 0.4px;
+                        overflow: elide;
+                    }
+                }
+
+                OpvsScrollView {
+                    vertical-stretch: 1;
+
+                    VerticalLayout {
+                        spacing: 4px;
+                        alignment: start;
+
+                        SidebarItem {
+                            label: Tr.lib-filter-all;
+                            glyph: Icons.list;
+                            count: root.count-all;
+                            active: root.active-filter == 0;
+                            clicked => { root.filter-selected(0); }
+                        }
+
+                        SidebarItem {
+                            label: Tr.tab-queue;
+                            glyph: Icons.queue;
+                            count: root.count-queue;
+                            active: root.active-filter == 1;
+                            clicked => { root.filter-selected(1); }
+                        }
+
+                        SidebarItem {
+                            label: Tr.history-title;
+                            glyph: Icons.history;
+                            count: root.count-history;
+                            active: root.active-filter == 2;
+                            clicked => { root.filter-selected(2); }
+                        }
+
+                        SidebarItem {
+                            label: Tr.ctrl-video;
+                            glyph: Icons.film;
+                            count: root.count-video;
+                            active: root.active-filter == 3 && root.selected-folder-key == "";
+                            expandable: root.video-has-folders;
+                            expanded: root.video-tree-expanded;
+                            clicked => { root.filter-selected(3); }
+                            toggle-expand => { root.toggle-video-tree(); }
+                        }
+
+                        if root.video-tree-expanded && root.video-folders.length > 0: VerticalLayout {
+                            spacing: 2px;
+
+                            for node in root.video-folders: FolderTreeRow {
+                                node: node;
+                                selected => { root.select-folder(3, node.key); }
+                                toggle-expand => { root.toggle-folder-expand(3, node.key); }
+                                context-menu => { root.folder-context-menu(3, node.key); }
+                            }
+                        }
+
+                        SidebarItem {
+                            label: Tr.ctrl-audio;
+                            glyph: Icons.music;
+                            count: root.count-audio;
+                            active: root.active-filter == 4 && root.selected-folder-key == "";
+                            expandable: root.audio-has-folders;
+                            expanded: root.audio-tree-expanded;
+                            clicked => { root.filter-selected(4); }
+                            toggle-expand => { root.toggle-audio-tree(); }
+                        }
+
+                        if root.audio-tree-expanded && root.audio-folders.length > 0: VerticalLayout {
+                            spacing: 2px;
+
+                            for node in root.audio-folders: FolderTreeRow {
+                                node: node;
+                                selected => { root.select-folder(4, node.key); }
+                                toggle-expand => { root.toggle-folder-expand(4, node.key); }
+                                context-menu => { root.folder-context-menu(4, node.key); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Правая основная область (Тулбар + Сетка карточек / Список)
+        VerticalLayout {
+            horizontal-stretch: 1;
+            padding-left: root.pad-x;
+            padding-right: root.pad-x;
+            padding-top: 20px * Theme.ui-scale;
+            padding-bottom: 0px;
+            spacing: 20px * Theme.ui-scale;
+
+            // Верхний тулбар библиотеки
+            HorizontalLayout {
+                height: 40px * Theme.ui-scale;
+                spacing: 12px * Theme.ui-scale;
+
+                // Контрастная круглая кнопка случайного запуска (Shuffle)
+                Rectangle {
+                    horizontal-stretch: 0;
+                    width: 40px * Theme.ui-scale;
+                    height: 40px * Theme.ui-scale;
+                    border-radius: 20px * Theme.ui-scale;
+                    background: shuf-ta.has-hover ? Theme.accent : Theme.text-primary;
+                    animate background { duration: 110ms; }
+
+                    PhIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.shuffle;
+                        size: 19px * Theme.ui-scale;
+                        icon-color: Theme.bg-canvas;
+                    }
+
+                    shuf-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.play-random(); }
+                    }
+                }
+
+                // Длинная пилюля поиска по файлам
+                Rectangle {
+                    horizontal-stretch: 1;
+                    height: 40px * Theme.ui-scale;
+                    border-radius: 20px * Theme.ui-scale;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: lib-search.has-focus ? Theme.accent : Theme.border-subtle;
+
+                    HorizontalLayout {
+                        padding-left: 16px * Theme.ui-scale;
+                        padding-right: 16px * Theme.ui-scale;
+                        spacing: 10px;
+
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+
+                            PhIcon {
+                                glyph: Icons.search;
+                                size: 17px * Theme.ui-scale;
+                                icon-color: Theme.text-muted;
+                            }
+                        }
+
+                        lib-search := OpvsTextInput {
+                            horizontal-stretch: 1;
+                            text <=> root.search-query;
+                            placeholder: Tr.lib-search-ph;
+                            font-size: 13.5px * Theme.ui-scale;
+                            edited(t) => { root.search-changed(t); }
+                        }
+                    }
+                }
+
+                // Быстрые действия
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    FilterPill {
+                        glyph: Icons.folder-open;
+                        label: Tr.lib-folder-btn;
+                        clicked => { root.add-folder(); }
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+
+                    FilterPill {
+                        glyph: Icons.plus;
+                        label: Tr.lib-files-btn;
+                        clicked => { root.add-files(); }
+                    }
+                }
+
+                // Переключатель вида: Список / Сетка
+                HorizontalLayout {
+                    horizontal-stretch: 0;
+                    spacing: 4px;
+                    alignment: center;
+
+                    IconButton {
+                        width: 38px * Theme.ui-scale;
+                        height: 38px * Theme.ui-scale;
+                        clicked => { root.grid-mode = false; }
+
+                        PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Icons.list;
+                            size: 20px * Theme.ui-scale;
+                            icon-color: !root.grid-mode ? Theme.accent : Theme.text-muted;
+                        }
+                    }
+
+                    IconButton {
+                        width: 38px * Theme.ui-scale;
+                        height: 38px * Theme.ui-scale;
+                        clicked => { root.grid-mode = true; }
+
+                        PhIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            glyph: Icons.grid;
+                            size: 20px * Theme.ui-scale;
+                            filled: root.grid-mode;
+                            icon-color: root.grid-mode ? Theme.accent : Theme.text-muted;
+                        }
+                    }
+                }
+            }
+
+            // Тело библиотеки (Виртуализированная Сетка карточек / Список / Пустое состояние)
+            lib-scroll := OpvsScrollView {
+                vertical-stretch: 1;
+
+                VerticalLayout {
+                    alignment: start;
+
+                    if !root.library-enabled: VerticalLayout {
+                        padding-top: 72px;
+                        spacing: 12px;
+                        alignment: center;
+
+                        Text {
+                            text: Tr.lib-disabled-title;
+                            color: Theme.text-primary;
+                            font-size: 18px * Theme.ui-scale;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                        }
+
+                        Text {
+                            text: Tr.lib-disabled-hint;
+                            color: Theme.text-muted;
+                            font-size: 14px * Theme.ui-scale;
+                            horizontal-alignment: center;
+                        }
+                    }
+
+                    if root.library-enabled && root.total-count == 0: VerticalLayout {
+                        padding-top: 84px;
+                        spacing: 12px;
+                        alignment: center;
+
+                        Text {
+                            text: Tr.lib-empty-title;
+                            color: Theme.text-primary;
+                            font-size: 20px * Theme.ui-scale;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                        }
+
+                        Text {
+                            text: Tr.lib-empty-hint;
+                            color: Theme.text-muted;
+                            font-size: 14px * Theme.ui-scale;
+                            horizontal-alignment: center;
+                        }
+                    }
+
+                    // РЕЖИМ СЕТКИ (виртуализированное окно карточек на любую длину библиотеки)
+                    if root.library-enabled && root.total-count > 0 && root.grid-mode: grid-box := Rectangle {
+                        property <float> rows: Math.floor((root.total-count + root.grid-cols - 1) / root.grid-cols);
+
+                        width: root.content-w;
+                        height: max(240px, self.rows * (root.grid-card-h + root.grid-gap) + 18px);
+
+                        for item[idx] in root.items: Rectangle {
+                            property <int> abs-idx: root.window-offset + idx;
+                            property <float> grid-row: Math.floor(self.abs-idx / root.grid-cols);
+                            property <float> grid-col: self.abs-idx - self.grid-row * root.grid-cols;
+
+                            x: self.grid-col * (root.grid-card-w + root.grid-gap);
+                            y: self.grid-row * (root.grid-card-h + root.grid-gap);
+                            width: root.grid-card-w;
+                            height: root.grid-card-h;
+
+                            TouchArea {
+                                pointer-event(ev) => {
+                                    if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                                        root.item-context-menu(item.path);
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 9px;
+
+                                // Квадратная карточка-обложка / видеопревью
+                                                                Rectangle {
+                                    width: root.grid-card-w;
+                                    height: root.grid-card-w;
+                                    border-radius: 8px;
+                                    clip: true;
+                                    border-width: item.active ? 2px : 1px;
+                                    border-color: item.active ? Theme.accent : Theme.border-subtle;
+                                    background: Theme.surface;
+
+                                    if !item.has-thumb: Rectangle {
+                                        width: 100%;
+                                        height: 100%;
+                                        background: item.color-idx == 0
+                                            ? @linear-gradient(145deg, #52203b 0%, #c84b31 55%, #16141a 100%)
+                                            : (item.color-idx == 1
+                                            ? @linear-gradient(145deg, #1b3a4b 0%, #2a6f97 52%, #0e1721 100%)
+                                            : (item.color-idx == 2
+                                            ? @linear-gradient(145deg, #4b2e19 0%, #b86b28 52%, #18120e 100%)
+                                            : (item.color-idx == 3
+                                            ? @linear-gradient(145deg, #2d1b4e 0%, #6b3fa0 52%, #120e1c 100%)
+                                            : (item.color-idx == 4
+                                            ? @linear-gradient(145deg, #163d34 0%, #1e7c64 52%, #0e1917 100%)
+                                            : @linear-gradient(145deg, #3c1824 0%, #9b2242 52%, #140d11 100%)))));
+
+                                        // Крупный декоративный глиф формата по центру (пока нет превью)
+                                                                        PhIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2 - 4px;
+                                            glyph: item.is-audio ? Icons.music : Icons.film;
+                                            size: 50px * Theme.ui-scale;
+                                            filled: true;
+                                            icon-color: #ffffff2a;
+                                        }
+                                    }
+
+                                    if item.has-thumb: Image {
+                                        width: 100%;
+                                        height: 100%;
+                                        source: item.thumb;
+                                        image-fit: cover;
+                                    }
+
+                                    // Плашка прогресса / длительности в JetBrains Mono
+                                    if item.meta != "": Rectangle {
+                                        x: 10px;
+                                        y: 10px;
+                                        width: meta-t.preferred-width + 14px;
+                                        height: 22px * Theme.ui-scale;
+                                        border-radius: 5px;
+                                        background: #000000a6;
+
+                                        meta-t := Text {
+                                            text: item.meta;
+                                            color: #ffffff;
+                                            font-family: Theme.font-mono;
+                                            font-size: 10.5px * Theme.ui-scale;
+                                            font-weight: 500;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+
+                                    // Ховер-оверлей с круглой кнопкой Play
+                                    Rectangle {
+                                        width: 100%;
+                                        height: 100%;
+                                        background: #00000078;
+                                        opacity: card-ta.has-hover ? 1.0 : 0.0;
+                                        animate opacity { duration: 130ms; }
+
+                                        Rectangle {
+                                            x: 14px;
+                                            y: parent.height - self.height - 14px;
+                                            width: 40px * Theme.ui-scale;
+                                            height: 40px * Theme.ui-scale;
+                                            border-radius: 20px * Theme.ui-scale;
+                                            background: #ffffff;
+
+                                            PhIcon {
+                                                x: (parent.width - self.width) / 2;
+                                                y: (parent.height - self.height) / 2;
+                                                glyph: Icons.play;
+                                                size: 19px * Theme.ui-scale;
+                                                filled: true;
+                                                icon-color: #111111;
+                                            }
+                                        }
+                                    }
+
+                                    card-ta := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.play-item(item.path); }
+                                        pointer-event(ev) => {
+                                            if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                                                root.item-context-menu(item.path);
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Подпись карточки + нейтральный чип формата
+                                HorizontalLayout {
+                                    spacing: 8px;
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        spacing: 2px;
+
+                                        Text {
+                                            text: item.title;
+                                            color: item.active ? Theme.accent : Theme.text-primary;
+                                            font-size: 13px * Theme.ui-scale;
+                                            font-weight: 700;
+                                            overflow: elide;
+                                        }
+
+                                        Text {
+                                            text: item.subtitle;
+                                            color: Theme.text-muted;
+                                            font-size: 11.5px * Theme.ui-scale;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+
+                                        Rectangle {
+                                            height: 22px * Theme.ui-scale;
+                                            width: max(36px * Theme.ui-scale, ext-t.preferred-width + 10px);
+                                            border-radius: 5px;
+                                            background: Theme.surface;
+                                            border-width: 1px;
+                                            border-color: Theme.border-subtle;
+
+                                            ext-t := Text {
+                                                text: item.ext;
+                                                color: Theme.text-muted;
+                                                font-family: Theme.font-mono;
+                                                font-size: 9.5px * Theme.ui-scale;
+                                                font-weight: 700;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // РЕЖИМ СПИСКА (виртуализированная студийная таблица с миниатюрами)
+                    if root.library-enabled && root.total-count > 0 && !root.grid-mode: VerticalLayout {
+                        spacing: 4px;
+
+                        HorizontalLayout {
+                            height: 32px * Theme.ui-scale;
+                            padding-left: 14px;
+                            padding-right: 14px;
+                            spacing: 14px;
+
+                            Text {
+                                width: 42px * Theme.ui-scale;
+                                text: "#";
+                                color: Theme.text-muted;
+                                font-family: Theme.font-mono;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+
+                            Rectangle {
+                                width: 38px * Theme.ui-scale;
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: Tr.lib-col-title;
+                                color: Theme.text-muted;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 700;
+                                letter-spacing: 0.4px;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                width: 136px * Theme.ui-scale;
+                                text: Tr.lib-col-progress;
+                                color: Theme.text-muted;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 700;
+                                letter-spacing: 0.4px;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+
+                            Text {
+                                width: 64px * Theme.ui-scale;
+                                text: Tr.lib-col-format;
+                                color: Theme.text-muted;
+                                font-size: 11.5px * Theme.ui-scale;
+                                font-weight: 700;
+                                letter-spacing: 0.4px;
+                                horizontal-alignment: right;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.border-subtle;
+                        }
+
+                        list-box := Rectangle {
+                            width: root.content-w;
+                            height: max(120px, root.total-count * root.list-row-step + 12px);
+
+                            for item[idx] in root.items: Rectangle {
+                                property <int> abs-idx: root.window-offset + idx;
+
+                                x: 0;
+                                y: self.abs-idx * root.list-row-step;
+                                width: root.content-w;
+                                height: root.list-row-h;
+                                border-radius: 7px;
+                                background: item.active ? Theme.surface-hover : (row-ta.has-hover ? Theme.surface : transparent);
+
+                                row-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.play-item(item.path); }
+                                    pointer-event(ev) => {
+                                        if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                                            root.item-context-menu(item.path);
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: 14px;
+                                    padding-right: 14px;
+                                    spacing: 14px;
+
+                                    Text {
+                                        width: 42px * Theme.ui-scale;
+                                        text: "" + (root.window-offset + idx + 1);
+                                        color: item.active ? Theme.accent : Theme.text-muted;
+                                        font-family: Theme.font-mono;
+                                        font-size: 12px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        vertical-alignment: center;
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+
+                                        Rectangle {
+                                            width: 38px * Theme.ui-scale;
+                                            height: 38px * Theme.ui-scale;
+                                            border-radius: 6px;
+                                            clip: true;
+                                            border-width: 1px;
+                                            border-color: item.active ? Theme.accent : Theme.border-subtle;
+                                            background: Theme.surface;
+
+                                            if !item.has-thumb: Rectangle {
+                                                width: 100%;
+                                                height: 100%;
+                                                background: item.color-idx == 0
+                                                    ? @linear-gradient(145deg, #52203b 0%, #c84b31 65%, #16141a 100%)
+                                                    : (item.color-idx == 1
+                                                    ? @linear-gradient(145deg, #1b3a4b 0%, #2a6f97 65%, #0e1721 100%)
+                                                    : (item.color-idx == 2
+                                                    ? @linear-gradient(145deg, #4b2e19 0%, #b86b28 65%, #18120e 100%)
+                                                    : (item.color-idx == 3
+                                                    ? @linear-gradient(145deg, #2d1b4e 0%, #6b3fa0 65%, #120e1c 100%)
+                                                    : (item.color-idx == 4
+                                                    ? @linear-gradient(145deg, #163d34 0%, #1e7c64 65%, #0e1917 100%)
+                                                    : @linear-gradient(145deg, #3c1824 0%, #9b2242 65%, #140d11 100%)))));
+
+                                                PhIcon {
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                    glyph: item.is-audio ? Icons.music : Icons.film;
+                                                    size: 17px * Theme.ui-scale;
+                                                    filled: true;
+                                                    icon-color: #ffffff80;
+                                                }
+                                            }
+
+                                            if item.has-thumb: Image {
+                                                width: 100%;
+                                                height: 100%;
+                                                source: item.thumb;
+                                                image-fit: cover;
+                                            }
+                                        }
+                                    }
+
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        alignment: center;
+                                        spacing: 2px;
+
+                                        Text {
+                                            text: item.title;
+                                            color: item.active ? Theme.accent : Theme.text-primary;
+                                            font-size: 14px * Theme.ui-scale;
+                                            font-weight: 600;
+                                            overflow: elide;
+                                        }
+
+                                        Text {
+                                            text: item.subtitle;
+                                            color: Theme.text-muted;
+                                            font-size: 12px * Theme.ui-scale;
+                                            overflow: elide;
+                                        }
+                                    }
+
+                                    Text {
+                                        width: 136px * Theme.ui-scale;
+                                        text: item.meta;
+                                        color: Theme.text-muted;
+                                        font-family: Theme.font-mono;
+                                        font-size: 12px * Theme.ui-scale;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+
+                                    Text {
+                                        width: 64px * Theme.ui-scale;
+                                        text: item.ext;
+                                        color: Theme.text-muted;
+                                        font-family: Theme.font-mono;
+                                        font-size: 11.5px * Theme.ui-scale;
+                                        font-weight: 700;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Интерактивный разделитель левого сайдбара (без потолка, даблклик = сброс)
+                                        split-handle := Rectangle {
+        property <bool> dragging: false;
+        property <bool> did-drag: false;
+        property <length> anchor-x: 0px;
+        property <length> press-x: 0px;
+        property <length> start-w: 0px;
+
+        x: self.dragging ? self.anchor-x : (root.sidebar-w - 4px);
+        y: 0px;
+        width: 8px;
+        height: 100%;
+        background: transparent;
+
+        // Линия подсветки едет строго по фактической границе сайдбара
+                                                Rectangle {
+            x: (root.sidebar-w - split-handle.x) - self.width / 2;
+            y: 0px;
+            width: (split-handle.dragging || split-ta.has-hover) ? 3px : 0px;
+            height: 100%;
+            background: Theme.accent;
+            opacity: split-handle.dragging ? 0.95 : (split-ta.has-hover ? 0.6 : 0.0);
+            animate opacity { duration: 110ms; }
+        }
+
+        split-ta := TouchArea {
+            mouse-cursor: ew-resize;
+
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    split-handle.anchor-x = root.sidebar-w - 4px;
+                    split-handle.press-x = self.mouse-x;
+                    split-handle.start-w = root.sidebar-w;
+                    split-handle.did-drag = false;
+                    split-handle.dragging = true;
+                } else if ((ev.button == PointerEventButton.left && ev.kind == PointerEventKind.up)
+                    || ev.kind == PointerEventKind.cancel) {
+                    let moved = split-handle.did-drag;
+                    split-handle.dragging = false;
+                    split-handle.did-drag = false;
+                    if (moved) {
+                        root.sidebar-width-changed(root.sidebar-w);
+                    }
+                }
+            }
+
+            moved => {
+                if (self.pressed && split-handle.dragging) {
+                    let delta = self.mouse-x - split-handle.press-x;
+                    if (split-handle.did-drag || Math.abs(delta / 1px) >= 2.0) {
+                        split-handle.did-drag = true;
+                        root.sidebar-custom-w = max(root.sidebar-min-w, min(root.sidebar-max-w, split-handle.start-w + delta));
+                    }
+                }
+            }
+
+            double-clicked => {
+                split-handle.dragging = false;
+                split-handle.did-drag = false;
+                root.sidebar-custom-w = 0px;
+                root.sidebar-width-changed(0px);
+            }
+        }
+    }
+}

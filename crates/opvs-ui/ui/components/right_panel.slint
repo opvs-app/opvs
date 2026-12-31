@@ -1,0 +1,371 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { OpvsScrollView } from "scroll_view.slint";
+import { PlaylistState, PlaylistPanelContent } from "playlist_window.slint";
+import { LibraryItem } from "../views/library_view.slint";
+
+export struct TrackItem {
+    id: int,
+    label: string,
+    selected: bool,
+}
+
+export struct ChapterItem {
+    index: int,
+    title: string,
+    time-label: string,
+    active: bool,
+}
+
+component PanelSegTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    min-width: 0px;
+    border-radius: 7px;
+    background: root.active
+        ? Theme.accent
+        : (ta.has-hover ? Theme.glass-control : Theme.glass-control.with-alpha(0.0));
+    clip: true;
+    animate background { duration: 120ms; }
+
+    Text {
+        x: 6px;
+        width: max(0px, parent.width - 12px);
+        height: 100%;
+        text: root.label;
+        color: root.active ? Theme.accent-fg : (ta.has-hover ? Theme.text-primary : Theme.text-muted);
+        font-size: 12px;
+        font-weight: root.active ? 700 : 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PanelBtn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    min-width: 0px;
+    height: 30px;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover
+        ? (root.active ? Theme.accent-hover : Theme.glass-control-hover)
+        : (root.active ? Theme.accent : Theme.glass-control);
+    border-width: 1px;
+    border-color: root.active ? transparent : Theme.glass-hairline;
+    clip: true;
+    animate background { duration: 110ms; }
+
+    Text {
+        x: 8px;
+        width: max(0px, parent.width - 16px);
+        height: 100%;
+        text: root.label;
+        color: root.active ? Theme.accent-fg : Theme.text-primary;
+        font-size: 12px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component RightPanel inherits Rectangle {
+    in property <bool> library-enabled: true;
+    in property <[LibraryItem]> history-items: [];
+
+    callback close();
+    callback show-floating-playlist();
+    callback clear-history();
+    callback play-library-item(string);
+    callback library-item-context-menu(string);
+    callback user-activity();
+
+    property <int> playlist-subtab: 0; // 0=Playlist, 1=History
+
+    background: Theme.bg-glass;
+    backdrop-blur: Theme.glass-blur;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.glass-rim;
+    clip: true;
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.55;
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 44px;
+        background: @linear-gradient(180deg, Theme.glass-sheen-top 0%, transparent 100%);
+    }
+
+    TouchArea {
+        changed mouse-x => { root.user-activity(); }
+        changed mouse-y => { root.user-activity(); }
+    }
+
+    VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        // Верхняя полоса: переключатель (Плейлист | История) + закрыть
+        HorizontalLayout {
+            vertical-stretch: 0;
+            height: 34px;
+            spacing: 7px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                border-radius: 10px;
+                background: Theme.glass-well;
+                border-width: 1px;
+                border-color: Theme.glass-hairline;
+
+                HorizontalLayout {
+                    padding: 3px;
+                    spacing: 3px;
+
+                    PanelSegTab {
+                        horizontal-stretch: 1;
+                        label: PlaylistState.track-count > 0
+                            ? (Tr.tab-queue + " (" + PlaylistState.track-count + ")")
+                            : Tr.tab-queue;
+                        active: root.playlist-subtab == 0;
+                        clicked => { root.playlist-subtab = 0; }
+                    }
+
+                    PanelSegTab {
+                        horizontal-stretch: 1;
+                        label: root.history-items.length > 0
+                            ? (Tr.history-title + " (" + root.history-items.length + ")")
+                            : Tr.history-title;
+                        active: root.playlist-subtab == 1;
+                        clicked => { root.playlist-subtab = 1; }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 7px;
+                    background: cls-ta.has-hover ? Theme.glass-control-hover : transparent;
+
+                    PhIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.close;
+                        size: 15px;
+                        icon-color: Theme.text-muted;
+                    }
+
+                    cls-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 0;
+            height: 1px;
+            background: Theme.glass-hairline;
+        }
+
+        if !root.library-enabled: Text {
+            text: Tr.lib-disabled;
+            color: Theme.text-muted;
+            font-size: 12.5px;
+            wrap: word-wrap;
+        }
+
+        if root.library-enabled: VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 8px;
+
+            // 0. Единый Плейлист (встроенный или карточка откреплённого окна)
+            if root.playlist-subtab == 0 && !PlaylistState.is-detached: PlaylistPanelContent {
+                vertical-stretch: 1;
+                floating: false;
+                embedded: true;
+                show-close: false;
+                user-activity => { root.user-activity(); }
+            }
+
+            if root.playlist-subtab == 0 && PlaylistState.is-detached: VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                spacing: 10px;
+                padding: 12px;
+
+                HorizontalLayout {
+                    alignment: center;
+
+                    PhIcon {
+                        glyph: Icons.pip;
+                        size: 28px;
+                        filled: true;
+                        icon-color: Theme.accent;
+                    }
+                }
+
+                Text {
+                    text: Tr.pl-detached-title;
+                    color: Theme.text-primary;
+                    font-size: 13.5px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: Tr.pl-detached-hint;
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+
+                    PanelBtn {
+                        horizontal-stretch: 1;
+                        label: Tr.pl-show-window;
+                        active: true;
+                        clicked => { root.show-floating-playlist(); }
+                    }
+
+                    PanelBtn {
+                        horizontal-stretch: 1;
+                        label: Tr.pl-dock-back;
+                        clicked => { PlaylistState.toggle-detach(); }
+                    }
+                }
+            }
+
+            // 1. История просмотров
+            if root.playlist-subtab == 1: VerticalLayout {
+                vertical-stretch: 1;
+                spacing: 8px;
+
+                HorizontalLayout {
+                    vertical-stretch: 0;
+                    height: 28px;
+                    spacing: 6px;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        text: Tr.history-title;
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    if root.history-items.length > 0: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PanelBtn {
+                            width: 74px;
+                            height: 26px;
+                            label: Tr.clear-short;
+                            clicked => { root.clear-history(); }
+                        }
+                    }
+                }
+
+                OpvsScrollView {
+                    vertical-stretch: 1;
+                    user-activity => { root.user-activity(); }
+
+                    VerticalLayout {
+                        spacing: 6px;
+                        alignment: start;
+
+                        if root.history-items.length == 0: Text {
+                            text: Tr.history-empty;
+                            color: Theme.text-muted;
+                            font-size: 12px;
+                        }
+
+                        for item in root.history-items: Rectangle {
+                            height: 44px;
+                            border-radius: 8px;
+                            background: item.active
+                                ? Theme.accent
+                                : (h-ta.has-hover ? Theme.glass-card-hover : Theme.glass-card);
+                            border-width: 1px;
+                            border-color: item.active ? transparent : Theme.glass-hairline;
+                            clip: true;
+
+                            h-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.play-library-item(item.path); }
+                                pointer-event(ev) => {
+                                    if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                                        root.library-item-context-menu(item.path);
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                alignment: center;
+                                spacing: 2px;
+
+                                Text {
+                                    text: item.title;
+                                    color: item.active ? Theme.accent-fg : Theme.text-primary;
+                                    font-size: 12.5px;
+                                    font-weight: item.active ? 700 : 500;
+                                    overflow: elide;
+                                }
+
+                                if item.meta != "": Text {
+                                    text: item.meta;
+                                    color: item.active ? Theme.accent-fg : Theme.text-muted;
+                                    font-family: Theme.font-mono;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

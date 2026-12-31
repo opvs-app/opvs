@@ -1,0 +1,443 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { OpvsTextInput } from "text_input.slint";
+
+export struct WebBookmarkItem {
+    title: string,
+    url: string,
+    host: string,
+}
+
+component QuickSiteTile inherits Rectangle {
+    in property <string> label;
+    in property <string> subtitle;
+    in property <string> glyph;
+    in property <color> badge-color;
+    callback clicked();
+
+    min-width: 0px;
+    preferred-width: 0px;
+    height: 60px * Theme.ui-scale;
+    border-radius: Theme.radius-md;
+    background: ta.has-hover ? Theme.surface-hover : Theme.surface;
+    border-width: 1px;
+    border-color: ta.has-hover ? root.badge-color : Theme.border-subtle;
+    clip: true;
+    animate background { duration: 110ms; }
+    animate border-color { duration: 110ms; }
+
+    HorizontalLayout {
+        padding-left: 12px * Theme.ui-scale;
+        padding-right: 12px * Theme.ui-scale;
+        spacing: 10px * Theme.ui-scale;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+
+            Rectangle {
+                width: 34px * Theme.ui-scale;
+                height: 34px * Theme.ui-scale;
+                border-radius: 9px * Theme.ui-scale;
+                background: root.badge-color;
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: root.glyph;
+                    size: 18px * Theme.ui-scale;
+                    filled: true;
+                    icon-color: #ffffff;
+                }
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-width: 0px;
+            spacing: 2px;
+
+            Text {
+                min-width: 0px;
+                text: root.label;
+                color: Theme.text-primary;
+                font-size: 13px * Theme.ui-scale;
+                font-weight: 700;
+                overflow: elide;
+            }
+
+            Text {
+                min-width: 0px;
+                text: root.subtitle;
+                color: Theme.text-muted;
+                font-size: 11px * Theme.ui-scale;
+                font-weight: 500;
+                overflow: elide;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component BookmarkChip inherits Rectangle {
+    in property <string> title;
+    in property <string> host;
+    callback open-clicked();
+    callback remove-clicked();
+
+    height: 32px * Theme.ui-scale;
+    border-radius: 16px * Theme.ui-scale;
+    background: open-ta.has-hover ? Theme.surface-hover : Theme.surface;
+    border-width: 1px;
+    border-color: open-ta.has-hover ? Theme.accent : Theme.border-subtle;
+    animate background { duration: 110ms; }
+
+    open-ta := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: pointer;
+        clicked => { root.open-clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 11px * Theme.ui-scale;
+        padding-right: 6px * Theme.ui-scale;
+        spacing: 7px * Theme.ui-scale;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+
+            PhIcon {
+                glyph: Icons.globe;
+                size: 13px * Theme.ui-scale;
+                icon-color: Theme.accent;
+            }
+        }
+
+        Text {
+            text: root.title != "" ? root.title : root.host;
+            color: Theme.text-primary;
+            font-size: 12px * Theme.ui-scale;
+            font-weight: 600;
+            vertical-alignment: center;
+            max-width: 170px * Theme.ui-scale;
+            overflow: elide;
+        }
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 20px * Theme.ui-scale;
+                height: 20px * Theme.ui-scale;
+                border-radius: 10px * Theme.ui-scale;
+                background: del-ta.has-hover ? Theme.danger : transparent;
+                animate background { duration: 100ms; }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.close;
+                    size: 11px * Theme.ui-scale;
+                    icon-color: del-ta.has-hover ? #ffffff : Theme.text-muted;
+                }
+
+                del-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.remove-clicked(); }
+                }
+            }
+        }
+    }
+}
+
+export component WebLauncher inherits Rectangle {
+    in property <[WebBookmarkItem]> bookmarks: [];
+
+    callback open-app(string);
+    callback open-bookmark(string);
+    callback add-bookmark(string, string);
+    callback remove-bookmark(string);
+
+    property <bool> add-form-open: false;
+    property <string> draft-title: "";
+    property <string> draft-url: "";
+
+    background: Theme.bg-glass;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    VerticalLayout {
+        padding: 16px * Theme.ui-scale;
+        spacing: 12px * Theme.ui-scale;
+        alignment: center;
+
+        // Заголовок секции быстрых сайтов
+        HorizontalLayout {
+            alignment: space-between;
+
+            Text {
+                text: Tr.web-quick-title;
+                color: Theme.text-muted;
+                font-size: 11.5px * Theme.ui-scale;
+                font-weight: 700;
+                letter-spacing: 0.6px;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                height: 26px * Theme.ui-scale;
+                border-radius: 13px * Theme.ui-scale;
+                background: root.add-form-open
+                    ? Theme.accent
+                    : (add-ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: 1px;
+                border-color: root.add-form-open ? Theme.accent : Theme.border-subtle;
+                animate background { duration: 110ms; }
+
+                HorizontalLayout {
+                    padding-left: 10px * Theme.ui-scale;
+                    padding-right: 10px * Theme.ui-scale;
+                    alignment: center;
+
+                    Text {
+                        text: root.add-form-open ? Tr.close-label : Tr.web-bookmark-add;
+                        color: root.add-form-open ? Theme.accent-fg : Theme.text-primary;
+                        font-size: 11.5px * Theme.ui-scale;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                add-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.add-form-open = !root.add-form-open;
+                    }
+                }
+            }
+        }
+
+        // 4 быстрые плитки (2x2 на узком окне, 4 в ряд на широком)
+                if root.width >= 620px: HorizontalLayout {
+            spacing: 10px * Theme.ui-scale;
+
+            QuickSiteTile {
+                horizontal-stretch: 1;
+                label: "YouTube";
+                subtitle: "AdBlock + SPA";
+                glyph: Icons.play-circle;
+                badge-color: #d92b2b;
+                clicked => { root.open-app("youtube"); }
+            }
+
+            QuickSiteTile {
+                horizontal-stretch: 1;
+                label: "Twitch";
+                subtitle: "Live & VOD";
+                glyph: Icons.broadcast;
+                badge-color: #7c3aed;
+                clicked => { root.open-app("twitch"); }
+            }
+
+            QuickSiteTile {
+                horizontal-stretch: 1;
+                label: "Spotify Web";
+                subtitle: "Widevine DRM";
+                glyph: Icons.music;
+                badge-color: #1db954;
+                clicked => { root.open-app("spotify"); }
+            }
+
+            QuickSiteTile {
+                horizontal-stretch: 1;
+                label: "Netflix";
+                subtitle: "Sync DRM";
+                glyph: Icons.film;
+                badge-color: #c81e1e;
+                clicked => { root.open-app("netflix"); }
+            }
+        }
+
+        if root.width < 620px: VerticalLayout {
+            spacing: 8px * Theme.ui-scale;
+
+            HorizontalLayout {
+                spacing: 8px * Theme.ui-scale;
+
+                QuickSiteTile {
+                    horizontal-stretch: 1;
+                    label: "YouTube";
+                    subtitle: "AdBlock + SPA";
+                    glyph: Icons.play-circle;
+                    badge-color: #d92b2b;
+                    clicked => { root.open-app("youtube"); }
+                }
+
+                QuickSiteTile {
+                    horizontal-stretch: 1;
+                    label: "Twitch";
+                    subtitle: "Live & VOD";
+                    glyph: Icons.broadcast;
+                    badge-color: #7c3aed;
+                    clicked => { root.open-app("twitch"); }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px * Theme.ui-scale;
+
+                QuickSiteTile {
+                    horizontal-stretch: 1;
+                    label: "Spotify Web";
+                    subtitle: "Widevine DRM";
+                    glyph: Icons.music;
+                    badge-color: #1db954;
+                    clicked => { root.open-app("spotify"); }
+                }
+
+                QuickSiteTile {
+                    horizontal-stretch: 1;
+                    label: "Netflix";
+                    subtitle: "Sync DRM";
+                    glyph: Icons.film;
+                    badge-color: #c81e1e;
+                    clicked => { root.open-app("netflix"); }
+                }
+            }
+        }
+
+        // Форма добавления пользовательской закладки
+        if root.add-form-open: Rectangle {
+            border-radius: Theme.radius-md;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            HorizontalLayout {
+                padding: 8px * Theme.ui-scale;
+                spacing: 8px * Theme.ui-scale;
+
+                Rectangle {
+                    horizontal-stretch: 3;
+                    height: 32px * Theme.ui-scale;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.bg-bar;
+                    border-width: 1px;
+                    border-color: title-in.has-focus ? Theme.accent : Theme.border-subtle;
+                    clip: true;
+
+                    title-in := OpvsTextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: 100%;
+                        text <=> root.draft-title;
+                        placeholder: Tr.web-bookmark-name-ph;
+                        font-size: 12px * Theme.ui-scale;
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 5;
+                    height: 32px * Theme.ui-scale;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.bg-bar;
+                    border-width: 1px;
+                    border-color: url-in.has-focus ? Theme.accent : Theme.border-subtle;
+                    clip: true;
+
+                    url-in := OpvsTextInput {
+                        x: 8px;
+                        width: parent.width - 16px;
+                        height: 100%;
+                        text <=> root.draft-url;
+                        placeholder: Tr.web-bookmark-url-ph;
+                        font-size: 12px * Theme.ui-scale;
+                        accepted => {
+                            if (root.draft-url != "") {
+                                root.add-bookmark(root.draft-title, root.draft-url);
+                                root.draft-title = "";
+                                root.draft-url = "";
+                                root.add-form-open = false;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 0;
+                    height: 32px * Theme.ui-scale;
+                    border-radius: Theme.radius-sm;
+                    background: save-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                    animate background { duration: 110ms; }
+
+                    HorizontalLayout {
+                        padding-left: 12px * Theme.ui-scale;
+                        padding-right: 12px * Theme.ui-scale;
+                        alignment: center;
+
+                        Text {
+                            text: Tr.web-bookmark-save;
+                            color: Theme.accent-fg;
+                            font-size: 12px * Theme.ui-scale;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    save-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            if (root.draft-url != "") {
+                                root.add-bookmark(root.draft-title, root.draft-url);
+                                root.draft-title = "";
+                                root.draft-url = "";
+                                root.add-form-open = false;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Пользовательские закладки (горизонтальная лента при наличии)
+        if root.bookmarks.length > 0: VerticalLayout {
+            spacing: 6px * Theme.ui-scale;
+
+            Text {
+                text: Tr.web-bookmarks-title;
+                color: Theme.text-muted;
+                font-size: 11px * Theme.ui-scale;
+                font-weight: 700;
+                letter-spacing: 0.5px;
+            }
+
+            Flickable {
+                height: 36px * Theme.ui-scale;
+                content-width: bm-row.preferred-width;
+                content-height: self.height;
+
+                bm-row := HorizontalLayout {
+                    height: 100%;
+                    spacing: 7px * Theme.ui-scale;
+                    alignment: start;
+
+                    for bm in root.bookmarks: BookmarkChip {
+                        title: bm.title;
+                        host: bm.host;
+                        open-clicked => { root.open-bookmark(bm.url); }
+                        remove-clicked => { root.remove-bookmark(bm.url); }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,440 @@
+export global Tr {
+    in-out property <string> lang: "ru";
+    out property <bool> is-en: lang == "en";
+
+    // Верхняя панель и навигация
+    out property <string> nav-player: is-en ? "Player" : "Плеер";
+    out property <string> nav-library: is-en ? "Library" : "Библиотека";
+    out property <string> room-idle: is-en ? "Room" : "Комната";
+    out property <string> room-offline: is-en ? "Offline" : "Оффлайн";
+
+    // Омнибокс
+    out property <string> omni-all: is-en ? "All" : "Все";
+    out property <string> omni-local: is-en ? "Local" : "Локально";
+    out property <string> omni-web: is-en ? "Web" : "Веб";
+    out property <string> omni-placeholder-all: is-en
+        ? "Search or paste URL (YouTube, Netflix, site, stream)..."
+        : "Поиск или ссылка (YouTube, Netflix, киносайт, поток)...";
+    out property <string> omni-placeholder-local: is-en
+        ? "Search local library & playlist..."
+        : "Поиск по библиотеке и плейлисту...";
+    out property <string> omni-placeholder-web: is-en
+        ? "Site URL or search (YouTube, Twitch, Spotify, Netflix)..."
+        : "URL сайта или поиск (YouTube, Twitch, Spotify, Netflix)...";
+    out property <string> omni-searching: is-en ? "Searching..." : "Поиск...";
+    out property <string> omni-no-results: is-en ? "No results found" : "Ничего не найдено";
+    out property <string> omni-prefix-hint: is-en
+        ? "Prefixes: loc: • web:   |   Enter — open first"
+        : "Префиксы: loc: • web:   |   Enter — открыть первый";
+
+    // Плеер и док
+    out property <string> idle-subtitle: is-en
+        ? "Drop video or FLAC into the window"
+        : "Перетащи видео или FLAC в окно";
+    out property <string> open-file-btn: is-en ? "Open File" : "Открыть файл";
+    out property <string> skip-op: is-en ? "Skip opening ->" : "Пропустить опенинг ->";
+    out property <string> skip-op-btn: is-en
+        ? "Skip opening (+85s / S)"
+        : "Пропустить опенинг (+85с / S)";
+
+    // Вкладки панелей
+    out property <string> tab-tracks: is-en ? "Tracks" : "Дорожки";
+    out property <string> tab-chapters: is-en ? "Chapters" : "Главы";
+    out property <string> tab-queue: is-en ? "Playlist" : "Плейлист";
+    out property <string> tab-chat: is-en ? "Chat" : "Чат";
+    out property <string> tab-settings: is-en ? "Settings" : "Настройки";
+
+    // Секции-аккордеоны Настроек
+    out property <string> sec-modules: is-en ? "Modules & Web AdBlock" : "Модули и Веб-плеер";
+    out property <string> sec-folders: is-en ? "Library Folders (Indexer)" : "Папки библиотеки (Индексер)";
+    out property <string> folders-add: is-en ? "+ Add Folder" : "+ Добавить папку";
+    out property <string> folders-rescan: is-en ? "Rescan" : "Перескан";
+    out property <string> folders-scanning: is-en ? "Scanning..." : "Сканирование...";
+    out property <string> folders-empty: is-en
+        ? "Add folders with movies, anime or FLAC — OPVS will index tags and watch changes in real time."
+        : "Добавь папки с фильмами, аниме или FLAC — OPVS проиндексирует теги и будет отслеживать новые файлы на лету.";
+    out property <string> sec-voice: is-en ? "Voice & DSP" : "Войс и DSP";
+    out property <string> sec-network: is-en ? "Network & TURN" : "Сеть и TURN";
+    out property <string> sec-skins: is-en ? "Skins & Appearance" : "Скины и Темы";
+    out property <string> sec-system: is-en ? "System & Window (Windows)" : "Система и окно (Windows)";
+    out property <string> sys-tray-title: is-en ? "Minimize to Tray on Close" : "Сворачивать в трей при закрытии";
+    out property <string> sys-tray-desc: is-en
+        ? "Pressing × hides OPVS to the system tray instead of exiting"
+        : "Нажатие «×» прячет OPVS в системный трей вместо выхода";
+    out property <string> sys-autostart-title: is-en ? "Start with Windows" : "Автозапуск с Windows";
+    out property <string> sys-autostart-desc: is-en
+        ? "Launch OPVS automatically when you sign in (HKCU\\...\\Run)"
+        : "Запускать OPVS автоматически при входе в систему (HKCU\\...\\Run)";
+    out property <string> sys-start-min-title: is-en ? "Start Minimized to Tray" : "Запускать свёрнутым в трей";
+    out property <string> sys-start-min-desc: is-en
+        ? "Used with Windows autostart (--minimized)"
+        : "Запуск в фоне при старте Windows (флаг --minimized)";
+    out property <string> sys-pause-min-title: is-en ? "Pause Video on Minimize" : "Пауза видео при сворачивании";
+    out property <string> sys-pause-min-desc: is-en
+        ? "Automatically pauses video when minimized (music keeps playing)"
+        : "Ставит видео на паузу при сворачивании окна (музыка продолжает играть)";
+    out property <string> sys-assoc-title: is-en ? "File Associations (HKCU)" : "Файловые ассоциации (HKCU)";
+    out property <string> sys-assoc-desc: is-en
+        ? "Register MKV, MP4, FLAC, MP3 & CUE for current user with Icon Pack (no admin rights)"
+        : "Регистрация MKV, MP4, FLAC, MP3 и CUE для текущего пользователя с Icon Pack (без прав админа)";
+    out property <string> sys-assoc-register: is-en ? "Register" : "Зарегистрировать";
+    out property <string> sys-assoc-update: is-en ? "Re-register" : "Обновить";
+    out property <string> sys-assoc-default-apps: is-en ? "Default Apps..." : "По умолчанию...";
+    out property <string> sys-assoc-remove: is-en ? "Remove Associations" : "Удалить ассоциации";
+    out property <string> sys-portable-hint: is-en
+        ? "Portable mode: place portable.flag next to opvs.exe"
+        : "Портативный режим: положи файл portable.flag рядом с opvs.exe";
+    out property <string> sec-language: is-en ? "Language (RU / EN)" : "Язык (RU / EN)";
+    out property <string> sec-hotkeys: is-en ? "Hotkeys" : "Горячие клавиши";
+    out property <string> sec-debug: is-en ? "Diagnostics (F12)" : "Дебаггер (F12)";
+
+    // Дорожки, главы, плейлист, история
+    out property <string> audio-tracks: is-en ? "Audio Tracks" : "Озвучка (Аудио)";
+    out property <string> no-audio-tracks: is-en
+        ? "No audio tracks detected"
+        : "Аудиодорожки не обнаружены";
+    out property <string> sub-tracks: is-en
+        ? "Subtitles (ASS / SRT / PGS)"
+        : "Субтитры (ASS / SRT / PGS)";
+    out property <string> no-sub-tracks: is-en
+        ? "No subtitles in this file"
+        : "Субтитры в файле отсутствуют";
+    out property <string> no-chapters: is-en
+        ? "No .mkv chapters in this file.\nButton above or S key seeks +85 sec."
+        : "В этом файле нет глав .mkv.\nКнопка выше или клавиша S мотает +85 сек.";
+    out property <string> lib-disabled: is-en
+        ? "Library & Playlist module is disabled.\nEnable it in Settings -> Modules."
+        : "Модуль «Библиотека и плейлист» выключен.\nВключи его в Настройках -> Модули.";
+    out property <string> add-to-queue: is-en ? "+ Playlist" : "+ В плейлист";
+    out property <string> next-short: is-en ? "Next" : "След.";
+    out property <string> clear-short: is-en ? "Clear" : "Очист.";
+    out property <string> queue-empty: is-en
+        ? "Playlist is empty — add files above or drop into window."
+        : "Плейлист пуст — добавь файлы кнопкой выше или перетащи в окно.";
+    out property <string> history-title: is-en ? "History" : "История";
+    out property <string> history-empty: is-en
+        ? "Watch history is empty."
+        : "История просмотров пока пуста.";
+
+    // Настройки, модули, AdBlock, скины, язык
+    out property <string> on-label: is-en ? "On" : "Вкл";
+    out property <string> off-label: is-en ? "Off" : "Выкл";
+    out property <string> web-adblock-title: is-en
+        ? "Web Player & AdBlock"
+        : "Веб-плеер и AdBlock";
+    out property <string> blocker-builtin: "uBlock (Rust)";
+    out property <string> web-sites-title: is-en ? "Web Cinema & Streams (AdBlock + Sync)" : "Сайты и стримы (AdBlock + Синхра)";
+    out property <string> webapps-title: is-en ? "Music Web-Apps (DRM + AdBlock)" : "Музыкальные Web-Apps (DRM + AdBlock)";
+    out property <string> web-whitelist-on: is-en ? "Site Whitelisted (Off)" : "Сайт в исключениях";
+    out property <string> web-whitelist-off: is-en ? "Whitelist This Site" : "Откл. на этом сайте";
+    out property <string> loading-label: is-en ? "Loading..." : "Загрузка...";
+    out property <string> updating-label: is-en ? "Updating..." : "Обновление...";
+    out property <string> update-adblock: is-en
+        ? "Update AdBlock lists"
+        : "Обновить базы AdBlock";
+    out property <string> sync-short: is-en ? "Sync" : "Синхр.";
+    out property <string> close-label: is-en ? "Close" : "Закрыть";
+    out property <string> debugger-btn: is-en
+        ? "Open Debugger (F12)"
+        : "Открыть дебаггер (F12)";
+    out property <string> copy-dump-btn: is-en ? "Copy Dump" : "Копировать дамп";
+    out property <string> engine-prefix: is-en ? "Engine: " : "Движок: ";
+    out property <string> theme-mode-title: is-en ? "Appearance" : "Оформление";
+    out property <string> theme-dark: is-en ? "Dark" : "Тёмная";
+    out property <string> theme-light: is-en ? "Light" : "Светлая";
+    out property <string> accent-title: is-en ? "Accent Color" : "Цвет акцента";
+    out property <string> add-texture: is-en ? "+ Texture" : "+ Текстура";
+    out property <string> refresh-label: is-en ? "Refresh" : "Обновить";
+    out property <string> skins-hint: is-en
+        ? "Custom skins: data/themes/<name>/theme.json + bg.png"
+        : "Свои скины: data/themes/<имя>/theme.json + bg.png";
+
+    // TURN
+    out property <string> turn-default: is-en ? "Default" : "Встроенный";
+    out property <string> turn-apply: is-en ? "Apply TURN" : "Применить TURN";
+    out property <string> turn-applying: is-en ? "Applying..." : "Применение...";
+    out property <string> turn-default-hint: is-en
+        ? "Default pool: Google/Cloudflare STUN + OpenRelay TURN. Host automatically shares active ICE config with guests."
+        : "Пул по умолчанию: Google/Cloudflare STUN + OpenRelay TURN. Хост автоматически раздаёт рабочий пул гостям.";
+    out property <string> paste-label: is-en ? "Paste" : "Вставить";
+
+    // Войс и DSP
+    out property <string> voice-leave: is-en ? "Leave" : "Выйти";
+    out property <string> voice-join: is-en ? "Voice" : "Войс";
+    out property <string> voice-stop: is-en ? "Stop" : "Стоп";
+    out property <string> voice-test: is-en ? "Mic Test" : "Тест микр.";
+    out property <string> voice-muted: is-en ? "Muted" : "Мьют";
+    out property <string> voice-mic: is-en ? "Mic" : "Микр";
+    out property <string> voice-deaf: is-en ? "Deafen" : "Глушить";
+    out property <string> voice-disabled: is-en
+        ? "Voice module is disabled in Modules."
+        : "Модуль войса выключен в разделе «Модули».";
+    out property <string> voice-compressor: is-en ? "Compressor" : "Компрессор";
+    out property <string> voice-ducking: is-en ? "Ducking (lower video)" : "Ducking (приглушать видео)";
+    out property <string> voice-input-label: is-en ? "Microphone (Input)" : "Микрофон (ввод)";
+    out property <string> voice-output-label: is-en ? "Headphones / Output" : "Наушники / Вывод";
+    out property <string> voice-system-default: is-en ? "System Default" : "По умолчанию (система)";
+
+    // Комната, чат, P2P-раздача
+    out property <string> room-title: is-en ? "Watch-Party Room" : "Комната Watch-Party";
+    out property <string> room-disabled: is-en
+        ? "Room module (mod-party) is disabled in Settings."
+        : "Модуль Комнаты (mod-party) выключен в Настройках.";
+    out property <string> default-nick: is-en ? "Viewer" : "Зритель";
+    out property <string> nick-placeholder: is-en ? "Your nickname..." : "Твой ник в комнате...";
+    out property <string> create-room-btn: is-en ? "Create E2EE Room" : "Создать E2EE-комнату";
+    out property <string> invite-placeholder: "OPVS-XXXX-XXXX#...";
+    out property <string> join-room-btn: is-en ? "Join" : "Войти";
+    out property <string> copy-invite-btn: is-en ? "Invite" : "Инвайт";
+    out property <string> leave-room-btn: is-en ? "Leave" : "Выйти";
+    out property <string> not-in-room: is-en ? "Not in a Room" : "Ты не в Комнате";
+    out property <string> not-in-room-hint: is-en
+        ? "Create an E2EE room or join via invite link."
+        : "Создай E2EE-комнату или войди по инвайту.";
+    out property <string> open-room: is-en ? "Open Room" : "Открыть Комнату";
+    out property <string> ready-on: is-en ? "Ready" : "Готов";
+    out property <string> ready-off: is-en ? "I'm Ready" : "Я готов";
+    out property <string> lock-on: is-en ? "Locked" : "Замок: ВКЛ";
+    out property <string> lock-off: is-en ? "Unlocked" : "Замок: ВЫКЛ";
+    out property <string> peers-title: is-en ? "Participants" : "Участники";
+    out property <string> make-host-btn: is-en ? "Host" : "Хост";
+    out property <string> kick-btn: is-en ? "Kick" : "Кик";
+    out property <string> peer-ready: is-en ? "READY" : "ГОТОВ";
+    out property <string> peer-wait: is-en ? "wait" : "ждёт";
+    out property <string> peer-you: is-en ? "You • E2EE active" : "Вы • E2EE активен";
+    out property <string> chat-drawer-title: is-en ? "Room Chat" : "Чат комнаты";
+    out property <string> chat-empty: is-en ? "No messages yet." : "Сообщений пока нет.";
+    out property <string> chat-placeholder: is-en ? "Message..." : "Сообщение в чат...";
+    out property <string> p2p-title: is-en ? "P2P File Stream (NVENC)" : "P2P-раздача файла (NVENC)";
+    out property <string> p2p-start: is-en ? "Stream File" : "Раздать файл";
+    out property <string> p2p-stop: is-en ? "Stop Stream" : "Стоп стрим";
+    out property <string> p2p-watch: is-en ? "Watch P2P" : "Смотреть P2P";
+    out property <string> p2p-unwatch: is-en ? "Disconnect" : "Отключиться";
+    out property <string> p2p-multi-on: is-en ? "Multi-Audio: ON" : "Мульти-звук: ВКЛ";
+    out property <string> p2p-multi-off: is-en ? "Multi-Audio: OFF" : "Мульти-звук: ВЫКЛ";
+    out property <string> room-settings-link: is-en
+        ? "TURN & Voice DSP settings ->"
+        : "Настройки TURN и Войс DSP ->";
+    out property <string> party-share-btn: is-en ? "Share with Room" : "Поделиться с комнатой";
+    out property <string> party-share-short: is-en ? "Share" : "Поделиться";
+    out property <string> party-stop-share-btn: is-en ? "Stop Sharing" : "Завершить показ";
+    out property <string> party-leave-watch-btn: is-en ? "Watch Solo" : "Смотреть своё";
+    out property <string> party-join-watch-btn: is-en ? "Join Watch" : "Присоединиться";
+    out property <string> party-accept-btn: is-en ? "Accept" : "Принять";
+    out property <string> party-decline-btn: is-en ? "Decline" : "Отклонить";
+    out property <string> party-solo-badge: is-en ? "SOLO" : "СОЛО";
+    out property <string> party-watching-badge: is-en ? "SYNC" : "ВМЕСТЕ";
+    out property <string> party-active-watch-title: is-en ? "Shared Watch" : "Совместный просмотр";
+    out property <string> party-solo-hint: is-en
+        ? "Separate stream (voice & chat active). Share when ready."
+        : "Раздельный поток (войс и чат активны). Поделись, когда будешь готов.";
+
+    // Короткие реакции в выпадающей полке чата
+    out property <string> react-fire: is-en ? "FIRE" : "ОГОНЬ";
+    out property <string> react-haha: is-en ? "HAHA" : "ХАХА";
+    out property <string> react-pause: is-en ? "PAUSE!" : "ПАУЗА!";
+    out property <string> react-go: is-en ? "GO!" : "ГО!";
+
+    // Хоткеи
+        out property <string> hk-press-key: is-en ? "Press key... (Esc)" : "Нажми клавишу... (Esc)";
+    out property <string> hk-unassigned: is-en ? "Not set" : "Не задано";
+    out property <string> hk-reset-all: is-en ? "Reset to Defaults" : "Сбросить по умолчанию";
+    out property <string> hk-hint: is-en
+        ? "Click any binding to rebind (any key + Ctrl/Alt/Shift). Works on RU & EN layouts. Media keys work in background."
+        : "Кликни по клавише для переназначения (любая клавиша + Ctrl/Alt/Shift). Работает на RU и EN. Медиа-клавиши работают и в фоне.";
+    out property <string> hk-play: is-en ? "Play / Pause" : "Пауза / Старт";
+    out property <string> hk-seek: is-en ? "Seek ±5s" : "Перемотка ±5с";
+    out property <string> hk-seek-fast: is-en ? "Seek ±30s" : "Перемотка ±30с";
+    out property <string> hk-vol: is-en ? "Volume ±5%" : "Громкость ±5%";
+    out property <string> hk-track: is-en ? "Prev / Next track" : "Пред. / След. трек";
+    out property <string> hk-speed: is-en ? "Speed (1x / - / +)" : "Скорость (1x / - / +)";
+    out property <string> hk-frame: is-en ? "Frame step" : "Покадровый шаг";
+    out property <string> hk-fs: is-en ? "Fullscreen" : "Полный экран";
+    out property <string> hk-mute: is-en ? "Mute" : "Выключить звук";
+    out property <string> hk-skip: is-en ? "Skip opening (+85s)" : "Пропустить опенинг";
+    out property <string> hk-pin: is-en ? "Always on top" : "Поверх окон";
+    out property <string> hk-mini: is-en ? "Mini-player" : "Мини-плеер";
+    out property <string> hk-control: is-en ? "Control Panel (EQ/Video)" : "Панель управления (EQ/Видео)";
+    out property <string> hk-debug: is-en ? "Diagnostics" : "Дебаггер и логи";
+
+    // Плавающая панель управления (F7)
+    out property <string> ctrl-title: is-en ? "Control Panel (F7)" : "Панель управления (F7)";
+    out property <string> ctrl-audio: is-en ? "Audio" : "Аудио";
+    out property <string> ctrl-video: is-en ? "Video" : "Видео";
+    out property <string> ctrl-subs: is-en ? "Subtitles" : "Субтитры";
+    out property <string> ctrl-play: is-en ? "Playback" : "Просмотр";
+    out property <string> ctrl-opacity: is-en ? "Opacity" : "Прозрачность";
+    out property <string> ctrl-reset: is-en ? "Reset" : "Сброс";
+    out property <string> ctrl-volume: is-en ? "Volume" : "Громкость";
+    out property <string> ctrl-volume-limit: is-en ? "Max Volume Limit" : "Потолок громкости";
+    out property <string> ctrl-eq-title: is-en ? "15-Band Equalizer" : "15-полосный эквалайзер";
+    out property <string> ctrl-audio-device: is-en ? "Output Device" : "Аудиоустройство";
+    out property <string> ctrl-brightness: is-en ? "Brightness" : "Яркость";
+    out property <string> ctrl-contrast: is-en ? "Contrast" : "Контраст";
+    out property <string> ctrl-gamma: is-en ? "Gamma" : "Гамма";
+    out property <string> ctrl-saturation: is-en ? "Saturation" : "Насыщенность";
+    out property <string> ctrl-aspect: is-en ? "Aspect Ratio" : "Соотношение сторон";
+    out property <string> ctrl-zoom: is-en ? "Zoom" : "Масштаб";
+    out property <string> ctrl-hdr: is-en ? "HDR -> SDR Tone Mapping" : "HDR -> SDR (Tone Mapping)";
+    out property <string> ctrl-sub-scale: is-en ? "Font Size" : "Размер шрифта";
+    out property <string> ctrl-sub-pos: is-en ? "Vertical Position" : "Позиция по вертикали";
+    out property <string> ctrl-sub-margin: is-en ? "Horizontal Margin" : "Отступ по горизонтали";
+    out property <string> ctrl-sub-delay: is-en ? "Sync Delay" : "Задержка синхронизации";
+    out property <string> ctrl-speed: is-en ? "Playback Speed" : "Скорость воспроизведения";
+    out property <string> ctrl-frame-step: is-en ? "Frame Step" : "Покадровый шаг";
+    out property <string> ctrl-frame-prev: is-en ? "< Frame" : "< Кадр";
+    out property <string> ctrl-frame-next: is-en ? "Frame >" : "Кадр >";
+    out property <string> ctrl-ab-loop: is-en ? "A–B Repeat" : "Повтор A–B";
+    out property <string> ctrl-set-a: is-en ? "Set A" : "Точка A";
+    out property <string> ctrl-set-b: is-en ? "Set B" : "Точка B";
+    out property <string> ctrl-audio-fx: is-en ? "Processing & Output" : "Обработка и вывод";
+    out property <string> ctrl-audio-norm: is-en ? "Normalize Sound" : "Нормализация звука";
+    out property <string> ctrl-wasapi-excl: "WASAPI Exclusive";
+    out property <string> ctrl-gapless: "Gapless";
+    out property <string> ctrl-replaygain: "ReplayGain";
+    out property <string> ctrl-p2p-quality: is-en ? "P2P Stream Quality (Host)" : "Качество P2P-раздачи (Хост)";
+    out property <string> ctrl-sub-show: is-en ? "Show Subtitles" : "Показывать субтитры";
+    out property <string> ctrl-sub-load: is-en ? "+ Load .srt / .ass" : "+ Загрузить .srt / .ass";
+    out property <string> ctrl-sub-outline: is-en ? "Text Outline" : "Обводка текста";
+    out property <string> ctrl-sub-bg: is-en ? "Background Box" : "Подложка (фон)";
+    out property <string> ctrl-chapters-title: is-en ? "Chapters (.mkv)" : "Главы (.mkv)";
+    out property <string> ctrl-sec-audio-main: is-en ? "Audio & Volume" : "Озвучка и громкость";
+    out property <string> ctrl-sec-vid-color: is-en ? "Color & Brightness" : "Цвет и яркость";
+    out property <string> ctrl-sec-vid-frame: is-en ? "Frame & Zoom" : "Кадр и масштаб";
+    out property <string> ctrl-sec-vid-hdr: is-en ? "HDR / Tone Mapping" : "HDR / Тонмаппинг";
+    out property <string> ctrl-sec-vid-p2p: is-en ? "P2P Stream" : "P2P-раздача";
+    out property <string> ctrl-sec-sub-style: is-en ? "Appearance" : "Внешний вид";
+    out property <string> ctrl-sec-sub-sync: is-en ? "Sync & Delay" : "Синхронизация";
+    out property <string> ctrl-sec-play-speed: is-en ? "Speed & Step" : "Скорость и шаг";
+
+    // Веб-кинотеатр, стартовые плитки и закладки
+    out property <string> web-quick-title: is-en ? "Web Cinema & Music" : "Веб-кинотеатр и музыка";
+    out property <string> web-bookmarks-title: is-en ? "Bookmarks" : "Закладки";
+    out property <string> web-bookmark-add: is-en ? "+ Bookmark" : "+ Закладка";
+    out property <string> web-bookmark-name-ph: is-en ? "Title (optional)..." : "Название (необязательно)...";
+    out property <string> web-bookmark-url-ph: is-en ? "Site URL (e.g. example.com)..." : "URL сайта (например, example.com)...";
+    out property <string> web-bookmark-save: is-en ? "Save" : "Сохранить";
+    out property <string> web-sync-all: is-en ? "Sync All" : "Синхр. всех";
+
+    // Внешние плагины (Luau)
+        out property <string> sec-plugins: is-en ? "Plugins (Luau)" : "Плагины (Luau)";
+    out property <string> plugins-rescan: is-en ? "Rescan" : "Перескан";
+    out property <string> plugins-open-dir: is-en ? "Open plugins/" : "Папка plugins/";
+    out property <string> plugins-reload: is-en ? "Reload" : "Перезагр.";
+    out property <string> plugins-settings-btn: is-en ? "Settings" : "Настройки";
+    out property <string> plugins-settings-hide: is-en ? "Hide" : "Скрыть";
+    out property <string> plugins-reset: is-en ? "Reset" : "Сброс";
+    out property <string> plugins-clear: is-en ? "Clear" : "Очистить";
+    out property <string> plugins-secret-set: is-en ? "Saved" : "Задан";
+    out property <string> plugins-enable-for-actions: is-en
+        ? "Enable plugin to run actions"
+        : "Включи плагин для запуска действий";
+    out property <string> plugins-empty: is-en
+        ? "Drop plugin folders (plugin.toml + init.lua) into plugins/ next to OPVS and click Rescan."
+        : "Положи папки плагинов (plugin.toml + init.lua) в plugins/ рядом с OPVS и нажми «Перескан».";
+    out property <string> plugins-status-running: is-en ? "ACTIVE" : "АКТИВЕН";
+    out property <string> plugins-status-error: is-en ? "ERROR" : "ОШИБКА";
+    out property <string> plugins-status-off: is-en ? "OFF" : "ВЫКЛ";
+
+    // Библиотека (LibraryView)
+    out property <string> lib-filter-all: is-en ? "All" : "Всё";
+    out property <string> lib-search-ph: is-en ? "Search library..." : "Поиск по библиотеке...";
+    out property <string> lib-folder-btn: is-en ? "Folder" : "Папка";
+    out property <string> lib-files-btn: is-en ? "Files" : "Файлы";
+    out property <string> lib-disabled-title: is-en
+        ? "Library & Playlist module is disabled"
+        : "Модуль «Библиотека и плейлист» отключён";
+    out property <string> lib-disabled-hint: is-en
+        ? "Enable it in Settings -> Modules."
+        : "Включи его в Настройках -> Модули.";
+    out property <string> lib-empty-title: is-en ? "Nothing here yet" : "Здесь пока пусто";
+    out property <string> lib-empty-hint: is-en
+        ? "Drop movies, .mkv episodes, or album folders into the window — or click Folder / Files."
+        : "Перетащи фильмы, серии .mkv или папки с альбомами прямо в окно — либо нажми «Папка» / «Файлы».";
+    out property <string> lib-col-title: is-en ? "TITLE" : "НАЗВАНИЕ";
+    out property <string> lib-col-progress: is-en ? "PROGRESS" : "ПРОГРЕСС";
+    out property <string> lib-col-format: is-en ? "FORMAT" : "ФОРМАТ";
+
+    // Дебаггер (DebugOverlay)
+    out property <string> dbg-title: is-en ? "OPVS Diagnostics (F12)" : "Диагностика OPVS (F12)";
+    out property <string> dbg-clear: is-en ? "Clear Logs" : "Очистить логи";
+    out property <string> dbg-clear-cache: is-en ? "Clear Cache" : "Очистить кэш";
+    out property <string> dbg-card-window: is-en ? "WINDOW / UI" : "ОКНО / UI";
+    out property <string> dbg-card-player: is-en ? "ENGINE / LIBMPV" : "ДВИЖОК / LIBMPV";
+    out property <string> dbg-card-modules: is-en ? "MODULES / NETWORK" : "МОДУЛИ / СЕТЬ";
+    out property <string> dbg-log-empty: is-en ? "Log is empty." : "Лог пуст.";
+
+    // Плейлист и доп. строки ControlPanel
+    out property <string> pl-default-title: is-en ? "Playlist" : "Плейлист";
+    out property <string> pl-empty-title: is-en
+        ? "Drop a folder or tracks here"
+        : "Перетащи папку или треки сюда";
+    out property <string> pl-empty-hint: is-en
+        ? "LMB — play track  •  RMB — menu"
+        : "ЛКМ — трек  •  ПКМ — меню";
+    out property <string> pl-footer-hint: is-en
+        ? "LMB track • RMB menu"
+        : "ЛКМ трек • ПКМ меню";
+    out property <string> pl-detached-title: is-en
+        ? "Playlist is open in a floating window"
+        : "Плейлист открыт в отдельном окне";
+    out property <string> pl-detached-hint: is-en
+        ? "Drag it anywhere, snap to edges, or pin on top of games."
+        : "Перетаскивай, прилипай к краям и держи поверх окон и игр.";
+    out property <string> pl-show-window: is-en ? "Show Window" : "Показать окно";
+    out property <string> pl-dock-back: is-en ? "Dock to Panel" : "Вернуть в панель";
+    out property <string> pl-temp-title: is-en ? "Current" : "Текущий";
+    out property <string> pl-new-ph: is-en ? "New playlist name..." : "Название плейлиста...";
+    out property <string> pl-save-temp-ph: is-en ? "Save current as..." : "Сохранить текущий как...";
+    out property <string> pl-rename-ph: is-en ? "New name..." : "Новое название...";
+    out property <string> ctrl-per-device: is-en ? "Per-Device" : "По ЦАП";
+    out property <string> ctrl-autoeq-import: is-en ? "Import .txt" : "Импорт .txt";
+    out property <string> ctrl-autoeq-catalog: is-en ? "Catalog" : "Каталог";
+    out property <string> ctrl-autoeq-search-ph: is-en
+        ? "Search headphones (HD 600, DT 770, AirPods)..."
+        : "Поиск наушников (HD 600, DT 770, AirPods)...";
+    out property <string> ctrl-autoeq-empty-index: is-en
+        ? "Click Refresh to download the AutoEQ catalog."
+        : "Нажми «Обновить», чтобы загрузить каталог AutoEQ.";
+    out property <string> ctrl-autoeq-no-matches: is-en
+        ? "No matching headphone models"
+        : "Подходящие модели не найдены";
+    out property <string> ctrl-autoeq-saved: is-en ? "Saved" : "Сохранён";
+
+    // Центр обновлений и Каталог (4.4C)
+            out property <string> sec-updates: is-en ? "Updates & Catalog" : "Обновления и Каталог";
+    out property <string> upd-tab-updates: is-en ? "Updates" : "Обновления";
+    out property <string> upd-tab-catalog: is-en ? "Catalog" : "Каталог";
+    out property <string> upd-app-title: is-en ? "OPVS Updates" : "Обновление OPVS";
+    out property <string> upd-check-btn: is-en ? "Check" : "Проверить";
+    out property <string> upd-checking: is-en ? "Checking..." : "Проверка...";
+    out property <string> upd-download-btn: is-en ? "Download Update" : "Скачать обновление";
+    out property <string> upd-restart-btn: is-en ? "Restart & Update" : "Перезапустить и обновить";
+    out property <string> upd-cancel-btn: is-en ? "Cancel" : "Отмена";
+    out property <string> upd-skip-btn: is-en ? "Skip" : "Пропустить";
+    out property <string> upd-auto-check: is-en ? "Auto-check on startup" : "Автопроверка при запуске";
+    out property <string> upd-channel: is-en ? "Release Channel" : "Канал релизов";
+    out property <string> upd-channel-stable: is-en ? "Stable" : "Стабильный";
+    out property <string> upd-channel-pre: is-en ? "Pre-release" : "Пре-релизы";
+    out property <string> upd-dev-hint: is-en
+        ? "Dev build: automatic binary replacement is disabled."
+        : "Dev-сборка: автозамена бинарника отключена.";
+    out property <string> upd-shield-title: is-en ? "OPVS Shield Filters" : "Фильтры OPVS Shield";
+    out property <string> upd-shield-auto: is-en ? "Auto-update filters" : "Автообновление фильтров";
+    out property <string> upd-shield-interval: is-en ? "Interval" : "Интервал";
+    out property <string> upd-shield-check-now: is-en ? "Update Now" : "Обновить сейчас";
+    out property <string> cat-filter-all: is-en ? "All" : "Все";
+    out property <string> cat-filter-plugins: is-en ? "Plugins" : "Плагины";
+    out property <string> cat-filter-skins: is-en ? "Skins" : "Скины";
+    out property <string> cat-filter-binaries: is-en ? "Components" : "Компоненты";
+    out property <string> cat-install: is-en ? "Install" : "Установить";
+    out property <string> cat-update: is-en ? "Update" : "Обновить";
+    out property <string> cat-uninstall: is-en ? "Remove" : "Удалить";
+    out property <string> cat-installed: is-en ? "Installed" : "Установлен";
+    out property <string> cat-incompatible: is-en ? "Requires newer OPVS" : "Нужна новее OPVS";
+    out property <string> cat-empty: is-en
+        ? "Click Refresh to load the catalog."
+        : "Нажми «Обновить», чтобы загрузить каталог.";
+    out property <string> cat-deps-prefix: is-en ? "Requires: " : "Требует: ";
+    out property <string> upd-badge-new: is-en ? "Update" : "Обнова";
+}

@@ -1,0 +1,34 @@
+# Rust & release build outputs
+/target/
+/dist/
+*.pdb
+*.log
+
+# External binaries & raw icon source PNGs (compiled opvs_icons.dll & opvs.ico are tracked)
+/assets/*.dll
+!/assets/opvs_icons.dll
+/assets/icons_src/
+/assets/yt-dlp.exe
+/plugins/*/bin/
+
+# Local OPVS runtime configs, databases & caches
+opvs_config.json
+opvs_library.json
+opvs_index_cache.json
+opvs_wave_cache.json
+opvs_autoeq_cache.json
+opvs_catalog_state.json
+opvs_catalog_cache.json
+*.json.tmp
+plugins/*/storage.json
+
+# WebView2 runtime profiles, AdBlock caches & thumbnails
+data/webview_profile*/
+data/extensions/
+data/adblock/
+data/thumb_cache/
+
+# Local dev notes & IDE / OS junk
+opvs_project_context.md
+.vscode/
+.DS_Store

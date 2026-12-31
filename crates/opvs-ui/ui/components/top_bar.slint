@@ -1,0 +1,1021 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon, IconButton, WindowControls } from "icons.slint";
+import { OpvsTextInput } from "text_input.slint";
+import { PluginsState } from "plugins_section.slint";
+
+component NavTab inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph;
+    in property <bool> active: false;
+    in property <bool> compact: false;
+    callback clicked();
+
+    height: 34px * Theme.ui-scale;
+    border-radius: 8px * Theme.ui-scale;
+    background: active ? Theme.surface-hover : (ta.has-hover ? Theme.surface : transparent);
+    border-width: active ? 1px : 0px;
+    border-color: Theme.border-subtle;
+    animate background { duration: 110ms; }
+
+    HorizontalLayout {
+        padding-left: (root.compact ? 9px : 11px) * Theme.ui-scale;
+        padding-right: (root.compact ? 9px : 12px) * Theme.ui-scale;
+        spacing: root.compact ? 0px : 7px * Theme.ui-scale;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+
+            PhIcon {
+                glyph: root.glyph;
+                size: 18px * Theme.ui-scale;
+                filled: root.active;
+                icon-color: root.active ? Theme.accent : Theme.text-muted;
+            }
+        }
+
+        if !root.compact: Text {
+            text: root.label;
+            color: root.active ? Theme.text-primary : Theme.text-muted;
+            font-size: 13.5px * Theme.ui-scale;
+            font-weight: root.active ? 700 : 500;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component TopBar inherits Rectangle {
+    in property <bool> glass-surface: false;
+    in property <int> active-nav: 0;
+    in property <bool> is-mini: false;
+    in property <bool> is-pinned: false;
+    in property <bool> is-maximized: false;
+    in property <bool> settings-open: false;
+    in property <bool> room-active: false;
+    in property <bool> chat-active: false;
+
+    in property <bool> party-in-room: false;
+    in property <int> party-chat-unread: 0;
+    in property <string> party-room-id: "";
+    in property <int> party-peers-count: 0;
+    in property <bool> party-wss-online: false;
+    in property <bool> party-watch-in-shared: false;
+    in property <bool> party-can-share: true;
+    in property <bool> has-shareable-media: false;
+
+    in property <bool> turn-active: false;
+    in property <bool> adblock-active: true;
+    in property <bool> update-available: false;
+    in property <string> update-version: "";
+
+    in property <bool> web-active: false;
+    in property <bool> web-bookmarked: false;
+
+    in property <string> omnibox-provider-label: Tr.omni-all;
+    in property <string> omnibox-provider-icon: "search";
+    in property <bool> omnibox-provider-active: false;
+    in property <string> omnibox-placeholder: Tr.omni-placeholder-all;
+    in-out property <string> search-query: "";
+    in-out property <bool> search-focused: false;
+
+    callback home-clicked();
+    callback nav-selected(int);
+    callback room-clicked();
+    callback chat-clicked();
+    callback party-share-watch();
+    callback omnibox-cycle-provider();
+    callback search-changed(string);
+    callback search-submitted(string);
+    callback search-paste();
+    callback web-force-sync();
+    callback web-toggle-bookmark();
+    callback web-reload();
+    callback web-not-ad();
+    callback web-close();
+    callback turn-quick-clicked();
+    callback adblock-quick-clicked();
+    callback update-badge-clicked();
+    callback toggle-pin();
+    callback toggle-mini();
+    callback toggle-settings();
+    callback start-window-drag();
+    callback bar-bg-clicked();
+    callback minimize-window();
+    callback maximize-window();
+    callback close-window();
+    callback user-activity();
+
+    property <bool> compact-nav: root.width < 1160px;
+    property <bool> compact-room: root.width < 1040px;
+    property <bool> compact-web-sync: root.width < 1220px;
+    property <bool> show-web-not-ad: root.width >= 1040px;
+    property <bool> show-web-controls: !root.is-mini && root.web-active && root.active-nav == 0 && root.width >= 900px;
+    property <bool> show-quick-share: !root.is-mini
+        && root.party-in-room
+        && !root.web-active
+        && root.width >= 1260px
+        && (root.party-watch-in-shared || (root.party-can-share && root.has-shareable-media));
+    property <bool> show-omnibox: root.width >= 780px;
+    property <bool> show-extra-utils: root.width >= 600px;
+    property <bool> show-brand: root.width >= 460px || root.is-mini;
+
+    changed show-omnibox => {
+        if (!self.show-omnibox) {
+            root.search-focused = false;
+        }
+    }
+    changed is-mini => {
+        if (self.is-mini) {
+            root.search-focused = false;
+        }
+    }
+
+    height: 56px * Theme.ui-scale;
+    background: root.glass-surface ? Theme.bg-bar-glass : Theme.bg-bar;
+    clip: true;
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.65;
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        width: 100%;
+        height: 1px;
+        background: Theme.border-subtle;
+    }
+
+    // Блокируем проваливание кликов в видео по всей шапке + нативно тащим окно за пустое место
+    bar-bg-ta := TouchArea {
+        width: 100%;
+        height: 100%;
+        property <length> start-x;
+        property <length> start-y;
+        property <bool> drag-started: false;
+
+        changed mouse-x => { root.user-activity(); }
+        changed mouse-y => { root.user-activity(); }
+
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                self.start-x = self.mouse-x;
+                self.start-y = self.mouse-y;
+                self.drag-started = false;
+            }
+        }
+
+        moved => {
+            root.user-activity();
+            if (self.pressed && !self.drag-started) {
+                if (Math.abs((self.mouse-x - self.start-x) / 1px) >= 6.0
+                    || Math.abs((self.mouse-y - self.start-y) / 1px) >= 6.0) {
+                    self.drag-started = true;
+                    root.start-window-drag();
+                }
+            }
+        }
+
+        clicked => {
+            if (!self.drag-started) {
+                root.bar-bg-clicked();
+            }
+        }
+
+        double-clicked => {
+            root.maximize-window();
+        }
+    }
+
+    HorizontalLayout {
+        padding-left: root.width < 720px ? 12px : 16px * Theme.ui-scale;
+        padding-right: 8px;
+        padding-top: 9px * Theme.ui-scale;
+        padding-bottom: 9px * Theme.ui-scale;
+        spacing: (root.width < 980px ? 7px : 10px) * Theme.ui-scale;
+
+        // 1. Логотип OPVS в Unbounded (клик открывает Главную без остановки плеера)
+        if root.show-brand: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                width: brand-t.preferred-width + 4px;
+                height: 34px * Theme.ui-scale;
+                background: transparent;
+
+                brand-t := Text {
+                    x: 2px;
+                    width: self.preferred-width;
+                    height: 100%;
+                    text: "OPVS";
+                    color: (!root.is-mini && (brand-ta.has-hover || root.active-nav == 2))
+                        ? Theme.accent
+                        : Theme.text-primary;
+                    animate color { duration: 110ms; }
+                    font-family: Theme.font-display;
+                    font-size: 19px * Theme.ui-scale;
+                    font-weight: 900;
+                    letter-spacing: 2px;
+                    vertical-alignment: center;
+                }
+
+                brand-ta := TouchArea {
+                    enabled: !root.is-mini;
+                    mouse-cursor: root.is-mini ? default : pointer;
+                    clicked => { root.home-clicked(); }
+                }
+            }
+        }
+
+        // 2. Компактная таблетка Комнаты (● OPVS-XXXX • 2 ▾)
+        if !root.is-mini: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 34px * Theme.ui-scale;
+                border-radius: 17px * Theme.ui-scale;
+                background: root.room-active
+                    ? Theme.surface-hover
+                    : (room-ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: 1px;
+                border-color: root.party-in-room
+                    ? Theme.accent
+                    : (root.room-active ? Theme.text-muted : Theme.border-subtle);
+                animate background { duration: 110ms; }
+
+                HorizontalLayout {
+                    padding-left: 10px * Theme.ui-scale;
+                    padding-right: 10px * Theme.ui-scale;
+                    spacing: 6px * Theme.ui-scale;
+                    alignment: center;
+
+                    if root.party-in-room: VerticalLayout {
+                        alignment: center;
+
+                        Rectangle {
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: root.party-wss-online ? #30d158 : Theme.accent;
+                        }
+                    }
+
+                    if !root.party-in-room: VerticalLayout {
+                        alignment: center;
+
+                        PhIcon {
+                            glyph: Icons.users;
+                            size: 16px * Theme.ui-scale;
+                            filled: root.room-active;
+                            icon-color: root.room-active ? Theme.accent : Theme.text-muted;
+                        }
+                    }
+
+                    if root.party-in-room: Text {
+                        text: root.compact-room
+                            ? ("" + root.party-peers-count)
+                            : (root.party-room-id + " • " + root.party-peers-count);
+                        color: Theme.text-primary;
+                        font-family: Theme.font-mono;
+                        font-size: 11.5px * Theme.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    if !root.party-in-room && !root.compact-room: Text {
+                        text: Tr.room-idle;
+                        color: root.room-active ? Theme.text-primary : Theme.text-muted;
+                        font-size: 13px * Theme.ui-scale;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                room-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.room-clicked(); }
+                }
+            }
+        }
+
+        // 2.2. Кнопка Чата комнаты (только в комнате) + бейдж непрочитанных
+                        if !root.is-mini && root.party-in-room: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 34px * Theme.ui-scale;
+                border-radius: 17px * Theme.ui-scale;
+                background: root.chat-active
+                    ? (chat-ta.has-hover ? Theme.accent-hover : Theme.accent)
+                    : (chat-ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: root.chat-active ? 0px : 1px;
+                border-color: root.party-chat-unread > 0 ? Theme.accent : Theme.border-subtle;
+                animate background { duration: 110ms; }
+
+                HorizontalLayout {
+                    padding-left: 9px * Theme.ui-scale;
+                    padding-right: (!root.chat-active && root.party-chat-unread > 0 ? 7px : 9px) * Theme.ui-scale;
+                    spacing: 5px * Theme.ui-scale;
+                    alignment: center;
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PhIcon {
+                            glyph: Icons.chat;
+                            size: 16px * Theme.ui-scale;
+                            filled: root.chat-active || root.party-chat-unread > 0;
+                            icon-color: root.chat-active
+                                ? Theme.accent-fg
+                                : (root.party-chat-unread > 0
+                                ? Theme.accent
+                                : (chat-ta.has-hover ? Theme.text-primary : Theme.text-muted));
+                        }
+                    }
+
+                    if !root.chat-active && root.party-chat-unread > 0: VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            min-width: 18px * Theme.ui-scale;
+                            height: 18px * Theme.ui-scale;
+                            border-radius: 9px * Theme.ui-scale;
+                            background: Theme.accent;
+
+                            HorizontalLayout {
+                                padding-left: 5px * Theme.ui-scale;
+                                padding-right: 5px * Theme.ui-scale;
+                                alignment: center;
+
+                                Text {
+                                    text: root.party-chat-unread > 99 ? "99+" : ("" + root.party-chat-unread);
+                                    color: Theme.accent-fg;
+                                    font-family: Theme.font-mono;
+                                    font-size: 11px * Theme.ui-scale;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                chat-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.chat-clicked(); }
+                }
+            }
+        }
+
+        // 2.5. Быстрая кнопка «Поделиться» / статус «ВМЕСТЕ» для локального плеера
+        if root.show-quick-share: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 30px * Theme.ui-scale;
+                border-radius: 15px * Theme.ui-scale;
+                background: root.party-watch-in-shared
+                    ? (qshare-ta.has-hover ? Theme.accent-hover : Theme.accent)
+                    : (qshare-ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: root.party-watch-in-shared ? 0px : 1px;
+                border-color: Theme.accent;
+                animate background { duration: 110ms; }
+
+                HorizontalLayout {
+                    padding-left: 9px * Theme.ui-scale;
+                    padding-right: 10px * Theme.ui-scale;
+                    spacing: 5px * Theme.ui-scale;
+                    alignment: center;
+
+                    VerticalLayout {
+                        alignment: center;
+
+                        PhIcon {
+                            glyph: Icons.broadcast;
+                            size: 13.5px * Theme.ui-scale;
+                            filled: root.party-watch-in-shared;
+                            icon-color: root.party-watch-in-shared ? Theme.accent-fg : Theme.accent;
+                        }
+                    }
+
+                    Text {
+                        text: root.party-watch-in-shared ? Tr.party-watching-badge : Tr.party-share-short;
+                        color: root.party-watch-in-shared ? Theme.accent-fg : Theme.text-primary;
+                        font-family: root.party-watch-in-shared ? Theme.font-mono : Theme.font-ui;
+                        font-size: 11.5px * Theme.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                qshare-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        if (root.party-watch-in-shared) {
+                            root.room-clicked();
+                        } else {
+                            root.party-share-watch();
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Всего 2 основные вкладки: Плеер и Библиотека
+        if !root.is-mini: HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 4px;
+            alignment: center;
+
+            NavTab {
+                label: Tr.nav-player;
+                glyph: Icons.play-circle;
+                active: root.active-nav == 0;
+                compact: root.compact-nav;
+                clicked => { root.nav-selected(0); }
+            }
+
+            NavTab {
+                label: Tr.nav-library;
+                glyph: Icons.grid;
+                active: root.active-nav == 1;
+                compact: root.compact-nav;
+                clicked => { root.nav-selected(1); }
+            }
+        }
+
+        // Левый гибкий спейсер центрирует Омнибокс
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            background: transparent;
+        }
+
+        // 4. Модульный Омнибокс (динамическая пилюля MediaProvider + поиск / URL + вставка)
+                if !root.is-mini && root.show-omnibox: VerticalLayout {
+            horizontal-stretch: 14;
+            min-width: 0px;
+            preferred-width: 0px;
+            max-width: 560px * Theme.ui-scale;
+            alignment: center;
+
+            Rectangle {
+                min-width: 0px;
+                preferred-width: 0px;
+                height: 36px * Theme.ui-scale;
+                border-radius: 18px * Theme.ui-scale;
+                background: root.glass-surface ? Theme.glass-well : Theme.surface;
+                border-width: 1px;
+                border-color: search-in.has-focus
+                    ? Theme.accent
+                    : (root.glass-surface ? Theme.glass-hairline : Theme.border-subtle);
+                clip: true;
+
+                HorizontalLayout {
+                    padding-left: 5px;
+                    padding-right: 8px;
+                    spacing: 8px;
+
+                    // Динамическая пилюля-переключатель провайдера из MediaProviderRegistry
+                                VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            height: 26px * Theme.ui-scale;
+                            border-radius: 13px * Theme.ui-scale;
+                            background: root.omnibox-provider-active
+                                ? Theme.accent
+                                : (root.glass-surface
+                                ? (mode-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control)
+                                : (mode-ta.has-hover ? Theme.surface-hover : Theme.bg-bar));
+                            border-width: root.omnibox-provider-active ? 0px : 1px;
+                            border-color: root.glass-surface ? Theme.glass-hairline : Theme.border-subtle;
+                            animate background { duration: 110ms; }
+
+                            HorizontalLayout {
+                                padding-left: 9px * Theme.ui-scale;
+                                padding-right: 8px * Theme.ui-scale;
+                                spacing: 5px;
+                                alignment: center;
+
+                                VerticalLayout {
+                                    alignment: center;
+
+                                    PhIcon {
+                                        glyph: root.omnibox-provider-icon == "folder"
+                                            ? Icons.folder-open
+                                            : (root.omnibox-provider-icon == "play"
+                                            ? Icons.play-circle
+                                            : (root.omnibox-provider-icon == "globe"
+                                            ? Icons.globe
+                                            : (root.omnibox-provider-icon == "music"
+                                            ? Icons.music
+                                            : (root.omnibox-provider-icon == "download"
+                                            ? Icons.download
+                                            : (root.omnibox-provider-icon == "history"
+                                            ? Icons.history
+                                            : Icons.search)))));
+                                        size: 13px * Theme.ui-scale;
+                                        icon-color: root.omnibox-provider-active ? Theme.accent-fg : Theme.text-muted;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.omnibox-provider-label;
+                                    color: root.omnibox-provider-active ? Theme.accent-fg : Theme.text-primary;
+                                    font-size: 11.5px * Theme.ui-scale;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+
+                                    PhIcon {
+                                        glyph: Icons.caret-down;
+                                        size: 10px * Theme.ui-scale;
+                                        icon-color: root.omnibox-provider-active ? Theme.accent-fg : Theme.text-muted;
+                                    }
+                                }
+                            }
+
+                            mode-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.omnibox-cycle-provider(); }
+                            }
+                        }
+                    }
+
+                    // Поле ввода
+                                        search-in := OpvsTextInput {
+                        horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
+                        text <=> root.search-query;
+                        placeholder: root.omnibox-placeholder;
+                        font-size: 13px * Theme.ui-scale;
+
+                        changed has-focus => { root.search-focused = self.has-focus; }
+                        edited(t) => { root.search-changed(t); }
+                        accepted => { root.search-submitted(self.text); }
+                    }
+
+                    // Очистить запрос
+                    if search-in.text != "": VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 22px * Theme.ui-scale;
+                            height: 22px * Theme.ui-scale;
+                            border-radius: 11px * Theme.ui-scale;
+                            background: clr-ta.has-hover ? Theme.surface-hover : transparent;
+
+                            PhIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: Icons.close;
+                                size: 12px * Theme.ui-scale;
+                                icon-color: clr-ta.has-hover ? Theme.text-primary : Theme.text-muted;
+                            }
+
+                            clr-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.search-query = "";
+                                    root.search-changed("");
+                                }
+                            }
+                        }
+                    }
+
+                    // Вставить из буфера
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 24px * Theme.ui-scale;
+                            height: 24px * Theme.ui-scale;
+                            border-radius: 12px * Theme.ui-scale;
+                            background: paste-ta.has-hover ? Theme.surface-hover : transparent;
+
+                            PhIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: Icons.clipboard;
+                                size: 14px * Theme.ui-scale;
+                                icon-color: paste-ta.has-hover ? Theme.accent : Theme.text-muted;
+                            }
+
+                            paste-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.search-paste(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4.4. Пилюля активного плагина в Веб-кинотеатре (в веб-режиме PlayerBar скрыт)
+                if !root.is-mini && root.web-active && root.active-nav == 0 && PluginsState.pill-visible && root.width >= 820px: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 30px * Theme.ui-scale;
+                width: min(124px * Theme.ui-scale, web-pill-row.preferred-width);
+                border-radius: 15px * Theme.ui-scale;
+                background: PluginsState.pill-active
+                    ? (web-pill-ta.has-hover ? Theme.accent-hover : Theme.accent)
+                    : (web-pill-ta.has-hover ? Theme.surface-hover : Theme.surface);
+                border-width: 1px;
+                border-color: PluginsState.pill-active ? Theme.accent : Theme.border-subtle;
+                clip: true;
+                animate background { duration: 110ms; }
+
+                web-pill-row := HorizontalLayout {
+                    padding-left: 8px * Theme.ui-scale;
+                    padding-right: 9px * Theme.ui-scale;
+                    spacing: 5px * Theme.ui-scale;
+                    alignment: center;
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        PhIcon {
+                            glyph: PluginsState.pill-icon == "check"
+                                ? Icons.check
+                                : (PluginsState.pill-icon == "link" ? Icons.link : Icons.film);
+                            size: 13px * Theme.ui-scale;
+                            filled: PluginsState.pill-active;
+                            icon-color: PluginsState.pill-active ? Theme.accent-fg : Theme.accent;
+                        }
+                    }
+
+                    Text {
+                        text: PluginsState.pill-label;
+                        color: PluginsState.pill-active ? Theme.accent-fg : Theme.text-primary;
+                        font-family: Theme.font-mono;
+                        font-size: 11px * Theme.ui-scale;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                web-pill-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { PluginsState.pill-web-clicked(); }
+                }
+            }
+        }
+
+        // 4.5. Веб-тулбар (Поделиться / Синхр. всех, Закладка, Обновить, 1x, Закрыть) при открытом сайте
+                if root.show-web-controls: VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            Rectangle {
+                height: 34px * Theme.ui-scale;
+                border-radius: 17px * Theme.ui-scale;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+
+                HorizontalLayout {
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    spacing: 2px;
+                    alignment: center;
+
+                    // Поделиться с комнатой (в Solo) или Синхронизировать всех (в Shared)
+                    VerticalLayout {
+                        alignment: center;
+
+                        Rectangle {
+                            height: 26px * Theme.ui-scale;
+                            border-radius: 13px * Theme.ui-scale;
+                            background: root.party-in-room
+                                ? (sync-ta.has-hover ? Theme.accent-hover : Theme.accent)
+                                : (sync-ta.has-hover ? Theme.surface-hover : Theme.bg-bar);
+                            border-width: root.party-in-room ? 0px : 1px;
+                            border-color: Theme.border-subtle;
+                            animate background { duration: 110ms; }
+
+                            HorizontalLayout {
+                                padding-left: (root.compact-web-sync ? 8px : 10px) * Theme.ui-scale;
+                                padding-right: (root.compact-web-sync ? 8px : 10px) * Theme.ui-scale;
+                                spacing: root.compact-web-sync ? 0px : 5px * Theme.ui-scale;
+                                alignment: center;
+
+                                VerticalLayout {
+                                    alignment: center;
+
+                                    PhIcon {
+                                        glyph: Icons.broadcast;
+                                        size: 14px * Theme.ui-scale;
+                                        icon-color: root.party-in-room ? Theme.accent-fg : Theme.text-primary;
+                                    }
+                                }
+
+                                if !root.compact-web-sync: Text {
+                                    text: (root.party-in-room && !root.party-watch-in-shared)
+                                        ? Tr.party-share-short
+                                        : Tr.web-sync-all;
+                                    color: root.party-in-room ? Theme.accent-fg : Theme.text-primary;
+                                    font-size: 11.5px * Theme.ui-scale;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            sync-ta := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.web-force-sync(); }
+                            }
+                        }
+                    }
+
+                    // В закладки
+                    VerticalLayout {
+                        alignment: center;
+
+                        IconButton {
+                            width: 26px * Theme.ui-scale;
+                            height: 26px * Theme.ui-scale;
+                            circular: true;
+                            active: root.web-bookmarked;
+                            clicked => { root.web-toggle-bookmark(); }
+
+                            PhIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: Icons.heart;
+                                size: 14px * Theme.ui-scale;
+                                filled: root.web-bookmarked;
+                                icon-color: root.web-bookmarked ? Theme.accent-fg : Theme.text-primary;
+                            }
+                        }
+                    }
+
+                    // Перезагрузить (F5)
+                    VerticalLayout {
+                        alignment: center;
+
+                        IconButton {
+                            width: 26px * Theme.ui-scale;
+                            height: 26px * Theme.ui-scale;
+                            circular: true;
+                            clicked => { root.web-reload(); }
+
+                            PhIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: Icons.repeat;
+                                size: 14px * Theme.ui-scale;
+                                icon-color: Theme.text-primary;
+                            }
+                        }
+                    }
+
+                    // 1x (Это не реклама)
+                    if root.show-web-not-ad: VerticalLayout {
+                        alignment: center;
+
+                        IconButton {
+                            width: 26px * Theme.ui-scale;
+                            height: 26px * Theme.ui-scale;
+                            circular: true;
+                            clicked => { root.web-not-ad(); }
+
+                            Text {
+                                text: "1x";
+                                color: Theme.text-primary;
+                                font-family: Theme.font-mono;
+                                font-size: 10.5px * Theme.ui-scale;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    // Закрыть веб-плеер (выгрузить WebView2)
+                    VerticalLayout {
+                        alignment: center;
+
+                        IconButton {
+                            width: 26px * Theme.ui-scale;
+                            height: 26px * Theme.ui-scale;
+                            circular: true;
+                            danger: true;
+                            clicked => { root.web-close(); }
+
+                            PhIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                glyph: Icons.close;
+                                size: 13px * Theme.ui-scale;
+                                icon-color: Theme.text-primary;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Правый гибкий спейсер
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            background: transparent;
+        }
+
+        // 5. Тумблеры (Update, TURN, AdBlock, Pin, Mini, ☰ Настройки) + системные кнопки
+                HorizontalLayout {
+            horizontal-stretch: 0;
+            spacing: 4px;
+            alignment: center;
+
+            // Ненавязчивая пилюля доступного обновления OPVS
+                    if !root.is-mini && root.update-available && root.show-extra-utils: VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    height: 28px * Theme.ui-scale;
+                    border-radius: 14px * Theme.ui-scale;
+                    background: upd-ta.has-hover ? Theme.accent-hover : Theme.accent;
+                    animate background { duration: 110ms; }
+
+                    HorizontalLayout {
+                        padding-left: 8px * Theme.ui-scale;
+                        padding-right: 9px * Theme.ui-scale;
+                        spacing: 4px * Theme.ui-scale;
+                        alignment: center;
+
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+
+                            PhIcon {
+                                glyph: Icons.download;
+                                size: 13px * Theme.ui-scale;
+                                icon-color: Theme.accent-fg;
+                            }
+                        }
+
+                        Text {
+                            text: root.update-version != ""
+                                ? ("v" + root.update-version)
+                                : Tr.upd-badge-new;
+                            color: Theme.accent-fg;
+                            font-family: Theme.font-mono;
+                            font-size: 11px * Theme.ui-scale;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    upd-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.update-badge-clicked(); }
+                    }
+                }
+            }
+
+            // TURN быстрый тумблер
+            if !root.is-mini && root.show-extra-utils: IconButton {
+                width: 34px * Theme.ui-scale;
+                height: 34px * Theme.ui-scale;
+                active: root.turn-active;
+                clicked => { root.turn-quick-clicked(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.globe;
+                    size: 18px * Theme.ui-scale;
+                    filled: root.turn-active;
+                    icon-color: root.turn-active ? Theme.accent-fg : Theme.text-primary;
+                }
+            }
+
+            // AdBlock быстрый тумблер (горит акцентом только при активной веб-сессии)
+            if !root.is-mini && root.show-extra-utils: IconButton {
+                width: 34px * Theme.ui-scale;
+                height: 34px * Theme.ui-scale;
+                active: root.web-active && root.adblock-active;
+                clicked => { root.adblock-quick-clicked(); }
+
+                Text {
+                    text: "AD";
+                    color: (root.web-active && root.adblock-active)
+                        ? Theme.accent-fg
+                        : (root.adblock-active ? Theme.text-muted : Theme.border-subtle);
+                    font-family: Theme.font-mono;
+                    font-size: 10.5px * Theme.ui-scale;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            // Поверх всех окон
+            if !root.is-mini && root.show-extra-utils: IconButton {
+                width: 34px * Theme.ui-scale;
+                height: 34px * Theme.ui-scale;
+                active: root.is-pinned;
+                clicked => { root.toggle-pin(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.pin;
+                    size: 18px * Theme.ui-scale;
+                    filled: root.is-pinned;
+                    icon-color: root.is-pinned ? Theme.accent-fg : Theme.text-primary;
+                }
+            }
+
+            // Мини-плеер
+            IconButton {
+                width: 34px * Theme.ui-scale;
+                height: 34px * Theme.ui-scale;
+                active: root.is-mini;
+                clicked => { root.toggle-mini(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.pip;
+                    size: 18px * Theme.ui-scale;
+                    filled: root.is-mini;
+                    icon-color: root.is-mini ? Theme.accent-fg : Theme.text-primary;
+                }
+            }
+
+            // Единая точка Настроек (☰)
+                        if !root.is-mini: IconButton {
+                width: 34px * Theme.ui-scale;
+                height: 34px * Theme.ui-scale;
+                active: root.settings-open;
+                clicked => { root.toggle-settings(); }
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.list;
+                    size: 19px * Theme.ui-scale;
+                    icon-color: root.settings-open ? Theme.accent-fg : Theme.text-primary;
+                }
+
+                if root.update-available && !root.settings-open && !root.show-extra-utils: Rectangle {
+                    x: parent.width - 9px;
+                    y: 4px;
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.accent;
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 1px;
+                    height: 22px * Theme.ui-scale;
+                    background: Theme.border-subtle;
+                }
+            }
+
+            WindowControls {
+                maximized: root.is-maximized;
+                minimize => { root.minimize-window(); }
+                maximize => { root.maximize-window(); }
+                close => { root.close-window(); }
+            }
+        }
+    }
+}

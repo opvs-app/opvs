@@ -1,0 +1,558 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { MarqueeText } from "marquee_text.slint";
+import { PlaylistState, PlaylistPanelContent } from "playlist_window.slint";
+
+export struct SignalStageItem {
+    label: string,
+    detail: string,
+    lossless: bool,
+}
+
+/// Полноэкранная студийная аудио-сцена (крупная обложка строго по центру, ambient-подсветка,
+/// теги, бейдж тракта и встроенный плейлист у правой стенки).
+export component AudioStage inherits Rectangle {
+    in property <string> title: "";
+    in property <string> artist: "";
+    in property <string> album: "";
+    in property <string> tech-line: "";
+    in property <string> signal-tier: "";
+    in property <string> signal-summary: "";
+    in property <bool> has-cover: false;
+    in property <image> cover-art;
+    in property <color> ambient-color: #2b354b;
+    in property <bool> suppress-inline-playlist: false;
+
+    callback open-signal-path();
+    callback open-audio-controls();
+    callback open-cover-lightbox();
+    callback step-volume(float);
+    callback context-menu();
+
+    property <bool> has-playlist: PlaylistState.items.length > 0
+        || PlaylistState.tabs.length > 1
+        || PlaylistState.editor-mode != 0;
+    property <bool> show-inline-playlist: !root.suppress-inline-playlist
+        && root.has-playlist
+        && !PlaylistState.is-detached
+        && !PlaylistState.inline-hidden
+        && root.width >= 780px;
+
+    property <length> edge-pad: max(12px, min(20px, root.width * 0.012));
+    property <length> pad: max(16px, min(30px, root.height * 0.032));
+    property <length> pl-panel-w: max(260px * Theme.ui-scale, min(400px * Theme.ui-scale, root.width * 0.25));
+    property <length> max-pl-h: max(160px, root.height - root.edge-pad * 2);
+    property <length> pl-chrome-h: 61px
+        + (PlaylistState.tabs.length > 0 ? 31px : 0px)
+        + (PlaylistState.editor-mode != 0 ? 35px : 0px);
+    property <length> pl-list-h: PlaylistState.items.length == 0
+        ? 84px
+        : (PlaylistState.items.length * 36px + max(0, PlaylistState.items.length - 1) * 3px + 4px);
+    property <length> pl-content-h: root.pl-chrome-h + root.pl-list-h;
+
+    // Геометрия центральной сцены: держим обложку ровно по центру окна и не наезжаем на плейлист
+    property <length> pl-zone-w: root.show-inline-playlist ? (root.pl-panel-w + root.edge-pad + 18px) : root.pad;
+    property <length> avail-left-w: max(220px, root.width - root.pl-zone-w - root.pad);
+    property <length> max-cover-h: max(140px, root.height - root.pad * 2 - 144px);
+    property <length> centered-cover-w: root.show-inline-playlist
+        ? max(180px, root.width - 2 * root.pl-zone-w)
+        : root.avail-left-w;
+    property <length> max-cover-w: min(root.avail-left-w, max(220px, root.centered-cover-w));
+    property <length> cover-size: min(root.max-cover-h, root.max-cover-w);
+    property <length> center-col-w: min(root.avail-left-w, max(root.cover-size + 24px, 520px * Theme.ui-scale));
+    property <length> center-col-x: max(
+        root.pad,
+        min((root.width - root.center-col-w) / 2, root.width - root.pl-zone-w - root.center-col-w));
+
+    background: Theme.bg-canvas;
+    clip: true;
+
+    // Мягкий ambient-фон из доминирующего цвета обложки (откалиброван под sRGB-гамму Skia)
+        Rectangle {
+        width: 100%;
+        height: 100%;
+        background: root.ambient-color;
+        opacity: Theme.is-light ? 0.22 : 0.44;
+    }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        background: @linear-gradient(180deg, transparent 0%, Theme.bg-canvas 90%);
+        opacity: Theme.is-light ? 0.85 : 0.88;
+    }
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.35;
+    }
+
+    // ПКМ-меню и колесо громкости по свободному полю сцены
+    TouchArea {
+        pointer-event(ev) => {
+            if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                root.context-menu();
+            }
+        }
+        scroll-event(ev) => {
+            if (ev.delta-y > 0px) {
+                root.step-volume(5.0);
+                return accept;
+            } else if (ev.delta-y < 0px) {
+                root.step-volume(-5.0);
+                return accept;
+            }
+            reject
+        }
+    }
+
+    // 1. Центральная сцена: обложка + теги + чипы тракта
+    VerticalLayout {
+        x: root.center-col-x;
+        y: root.pad;
+        width: root.center-col-w;
+        height: max(160px, root.height - root.pad * 2);
+        alignment: center;
+        spacing: 18px;
+
+        HorizontalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: root.cover-size;
+                height: root.cover-size;
+                border-radius: Theme.radius-lg;
+                background: @linear-gradient(135deg, #2a1d36 0%, #8f3d28 52%, #131318 100%);
+                border-width: (root.has-cover && cover-ta.has-hover) ? 1.5px : 1px;
+                border-color: (root.has-cover && cover-ta.has-hover)
+                    ? Theme.accent
+                    : (Theme.is-light ? #00000022 : #ffffff24);
+                animate border-color { duration: 120ms; }
+                clip: true;
+
+                if root.has-cover: Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.cover-art;
+                    image-fit: cover;
+                }
+
+                if !root.has-cover: PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.music;
+                    size: 92px;
+                    filled: true;
+                    icon-color: #ffffffc8;
+                }
+
+                cover-ta := TouchArea {
+                    mouse-cursor: root.has-cover ? pointer : default;
+                    pointer-event(ev) => {
+                        if (ev.button == PointerEventButton.right && ev.kind == PointerEventKind.up) {
+                            root.context-menu();
+                        }
+                    }
+                    clicked => {
+                        if (root.has-cover) {
+                            root.open-cover-lightbox();
+                        }
+                    }
+                    scroll-event(ev) => {
+                        if (ev.delta-y > 0px) {
+                            root.step-volume(5.0);
+                            return accept;
+                        } else if (ev.delta-y < 0px) {
+                            root.step-volume(-5.0);
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+            }
+        }
+
+        // Теги трека
+                VerticalLayout {
+            spacing: 5px;
+            alignment: center;
+
+            MarqueeText {
+                text: root.title != "" ? root.title : "OPVS";
+                text-color: Theme.text-primary;
+                font-size: max(18px, min(34px, root.height * 0.036));
+                font-weight: 700;
+                idle-alignment: center;
+                gap: 64px;
+            }
+
+            if root.artist != "" || root.album != "": Text {
+                text: root.artist != "" && root.album != ""
+                    ? (root.artist + "  ·  " + root.album)
+                    : (root.artist != "" ? root.artist : root.album);
+                color: Theme.text-muted;
+                font-size: max(13px, min(18px, root.height * 0.020));
+                font-weight: 500;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        // Технический бейдж и быстрый вход в Signal Path / DSP
+        HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+
+            if root.signal-tier != "": Rectangle {
+                height: 32px;
+                border-radius: 16px;
+                background: sp-ta.has-hover ? Theme.surface-hover : Theme.bg-glass;
+                border-width: 1px;
+                border-color: root.signal-tier == "BIT-PERFECT"
+                    ? Theme.badge-gold-bg
+                    : Theme.border-subtle;
+
+                HorizontalLayout {
+                    padding-left: 13px;
+                    padding-right: 13px;
+                    spacing: 7px;
+
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: root.signal-tier == "BIT-PERFECT"
+                                ? Theme.badge-gold-bg
+                                : (root.signal-tier == "HI-FI" ? Theme.accent : Theme.text-muted);
+                        }
+                    }
+
+                    Text {
+                        text: root.signal-summary != "" ? root.signal-summary : root.signal-tier;
+                        color: root.signal-tier == "BIT-PERFECT"
+                            ? Theme.badge-gold-bg
+                            : Theme.text-primary;
+                        font-family: Theme.font-mono;
+                        font-size: 11.5px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+
+                sp-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-signal-path(); }
+                }
+            }
+
+            if root.tech-line != "": Rectangle {
+                height: 32px;
+                border-radius: 16px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+
+                HorizontalLayout {
+                    padding-left: 13px;
+                    padding-right: 13px;
+
+                    Text {
+                        text: root.tech-line;
+                        color: Theme.text-muted;
+                        font-family: Theme.font-mono;
+                        font-size: 11.5px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 16px;
+                background: dsp-ta.has-hover ? Theme.surface-hover : Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.sliders;
+                    size: 16px;
+                    icon-color: Theme.text-primary;
+                }
+
+                dsp-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.open-audio-controls(); }
+                }
+            }
+        }
+    }
+
+    // 2. Встроенный плейлист, прибитый к правой стенке
+    if root.show-inline-playlist: PlaylistPanelContent {
+        x: root.width - self.width - root.edge-pad;
+        y: root.edge-pad;
+        width: root.pl-panel-w;
+        height: min(root.max-pl-h, root.pl-content-h);
+        floating: false;
+    }
+
+    // 3. Компактная таблетка в правом верхнем углу, если встроенный плейлист скрыт или откреплён
+        if !root.suppress-inline-playlist && root.has-playlist && !root.show-inline-playlist: Rectangle {
+        width: pl-pill-row.preferred-width;
+        height: 32px;
+        x: root.width - self.width - root.edge-pad;
+        y: root.edge-pad;
+        border-radius: 16px;
+        background: pl-show-ta.has-hover ? Theme.surface-hover : Theme.bg-glass;
+        border-width: 1px;
+        border-color: PlaylistState.is-detached ? Theme.accent : Theme.border-subtle;
+
+        pl-pill-row := HorizontalLayout {
+            padding-left: 11px;
+            padding-right: 11px;
+            spacing: 6px;
+
+            VerticalLayout {
+                alignment: center;
+
+                PhIcon {
+                    glyph: Icons.queue;
+                    size: 15px;
+                    icon-color: Theme.accent;
+                }
+            }
+
+            Text {
+                text: "" + PlaylistState.track-count;
+                color: Theme.text-primary;
+                font-family: Theme.font-mono;
+                font-size: 11.5px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+
+        pl-show-ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => {
+                if (PlaylistState.is-detached) {
+                    PlaylistState.toggle-detach();
+                } else {
+                    PlaylistState.inline-hidden = false;
+                }
+            }
+        }
+    }
+}
+
+/// Всплывающая стеклянная карточка аудиотракта (Signal Path) по клику на бейдж в PlayerBar.
+export component SignalPathPopover inherits Rectangle {
+    in property <string> tier: "HI-FI";
+    in property <string> summary: "";
+    in property <[SignalStageItem]> stages: [];
+
+    callback open-audio-controls();
+    callback close();
+
+    property <color> tier-color: root.tier == "BIT-PERFECT"
+        ? Theme.badge-gold-bg
+        : (root.tier == "HI-FI" ? Theme.accent : (root.tier == "DSP" ? #74b0ff : Theme.text-muted));
+
+    width: 348px * Theme.ui-scale;
+    height: body.preferred-height;
+    border-radius: Theme.radius-lg;
+    background: Theme.bg-glass;
+    backdrop-blur: Theme.glass-blur;
+    border-width: 1px;
+    border-color: root.tier == "BIT-PERFECT" ? Theme.badge-gold-bg : Theme.border-subtle;
+    clip: true;
+
+    TouchArea { }
+
+    body := VerticalLayout {
+        padding: 14px;
+        spacing: 10px;
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            Rectangle {
+                height: 22px;
+                border-radius: 5px;
+                background: root.tier == "BIT-PERFECT" ? Theme.badge-gold-bg : Theme.surface-hover;
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+
+                    Text {
+                        text: root.tier != "" ? root.tier : "AUDIO";
+                        color: root.tier == "BIT-PERFECT" ? Theme.badge-gold-fg : root.tier-color;
+                        font-family: Theme.font-mono;
+                        font-size: 10px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: Tr.lang == "en" ? "Signal Path" : "Аудиотракт";
+                color: Theme.text-primary;
+                font-size: 13.5px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 6px;
+                background: cl-ta.has-hover ? Theme.surface-hover : transparent;
+
+                PhIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    glyph: Icons.close;
+                    size: 13px;
+                    icon-color: Theme.text-muted;
+                }
+
+                cl-ta := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.close(); }
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        VerticalLayout {
+            spacing: 2px;
+
+            for st[idx] in root.stages: VerticalLayout {
+                spacing: 0px;
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    padding-top: 3px;
+                    padding-bottom: 3px;
+
+                    Rectangle {
+                        width: 14px;
+                        background: transparent;
+
+                        if idx > 0: Rectangle {
+                            x: 6px;
+                            y: -5px;
+                            width: 2px;
+                            height: 11px;
+                            background: Theme.border-subtle;
+                        }
+
+                        Rectangle {
+                            x: 3px;
+                            y: 5px;
+                            width: 8px;
+                            height: 8px;
+                            border-radius: 4px;
+                            background: st.lossless ? root.tier-color : Theme.text-muted;
+                        }
+
+                        if idx + 1 < root.stages.length: Rectangle {
+                            x: 6px;
+                            y: 13px;
+                            width: 2px;
+                            height: parent.height - 8px;
+                            background: Theme.border-subtle;
+                        }
+                    }
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 1px;
+
+                        Text {
+                            text: st.label;
+                            color: Theme.text-muted;
+                            font-size: 10.5px;
+                            font-weight: 600;
+                        }
+
+                        Text {
+                            text: st.detail;
+                            color: Theme.text-primary;
+                            font-family: Theme.font-mono;
+                            font-size: 11.5px;
+                            font-weight: 500;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            if root.stages.length == 0: Text {
+                text: Tr.lang == "en" ? "No active audio stream" : "Нет активного аудиопотока";
+                color: Theme.text-muted;
+                font-size: 12px;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        Rectangle {
+            height: 30px;
+            border-radius: Theme.radius-sm;
+            background: cfg-ta.has-hover ? Theme.surface-hover : Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 6px;
+
+                VerticalLayout {
+                    alignment: center;
+
+                    PhIcon {
+                        glyph: Icons.sliders;
+                        size: 14px;
+                        icon-color: Theme.accent;
+                    }
+                }
+
+                Text {
+                    text: Tr.lang == "en" ? "Audio & DSP Settings" : "Настройки тракта и EQ";
+                    color: Theme.text-primary;
+                    font-size: 11.5px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+
+            cfg-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.open-audio-controls(); }
+            }
+        }
+    }
+}

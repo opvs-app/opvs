@@ -1,0 +1,60 @@
+import "../assets/fonts/Manrope-Regular.ttf";
+import "../assets/fonts/Manrope-Medium.ttf";
+import "../assets/fonts/Manrope-SemiBold.ttf";
+import "../assets/fonts/Manrope-Bold.ttf";
+import "../assets/fonts/JetBrainsMono-Regular.ttf";
+import "../assets/fonts/JetBrainsMono-Medium.ttf";
+import "../assets/fonts/JetBrainsMono-Bold.ttf";
+import "../assets/fonts/Unbounded-Bold.ttf";
+import "../assets/fonts/Unbounded-Black.ttf";
+import "../assets/fonts/Phosphor.ttf";
+import "../assets/fonts/Phosphor-Fill.ttf";
+
+export global Theme {
+    in-out property <bool> is-light: false;
+    in-out property <color> bg-canvas: #0c0c0c;
+    in-out property <color> bg-sidebar: #111111;
+    in-out property <color> bg-glass: #141519a0;
+    in-out property <color> bg-bar: #121316f4;
+    in-out property <color> accent: #f5a623;
+    in-out property <color> accent-hover: #ffb83f;
+    in-out property <color> accent-fg: #111111;
+    in-out property <color> surface: #1e1e1e;
+    in-out property <color> surface-hover: #2a2a2a;
+    in-out property <color> border-subtle: #ffffff1f;
+    in-out property <color> text-primary: #f4f4f6;
+    in-out property <color> text-muted: #a1a6b2;
+    in-out property <color> danger: #e5484d;
+    in-out property <color> badge-gold-bg: #f5c518;
+    in-out property <color> badge-gold-fg: #0d0d0d;
+
+    // Слои стекла и теней для шторок и карточек OPVS
+    in-out property <bool> dcomp-glass-active: false;
+    out property <length> glass-blur: dcomp-glass-active ? 0px : 24px;
+    out property <color> bg-bar-glass: is-light ? #f6f8fcb2 : #121316b0;
+    out property <color> glass-card: is-light ? #ffffff78 : #ffffff0e;
+    out property <color> glass-card-hover: is-light ? #ffffffb4 : #ffffff18;
+    out property <color> glass-card-open: is-light ? #ffffff98 : #ffffff14;
+    out property <color> glass-control: is-light ? #0f172a0e : #ffffff13;
+    out property <color> glass-control-hover: is-light ? #0f172a1c : #ffffff22;
+    out property <color> glass-well: is-light ? #0f172a10 : #00000044;
+    out property <color> glass-hairline: is-light ? #0f172a1a : #ffffff1a;
+    out property <color> glass-rim: is-light ? (dcomp-glass-active ? #ffffffcc : #0f172a22) : #ffffff2e;
+    out property <color> glass-sheen-top: is-light ? #ffffff90 : #ffffff18;
+
+    // Типографика и иконочные шрифты OPVS
+    out property <string> font-ui: "Manrope";
+    out property <string> font-mono: "JetBrains Mono";
+    out property <string> font-display: "Unbounded";
+    out property <string> font-icon: "Phosphor";
+    out property <string> font-icon-fill: "Phosphor-Fill";
+
+    in-out property <length> radius-sm: 7px;
+    in-out property <length> radius-md: 11px;
+    in-out property <length> radius-lg: 16px;
+
+    in-out property <bool> has-skin-texture: false;
+    in-out property <image> skin-texture;
+    in-out property <float> skin-opacity: 0.24;
+    in-out property <float> ui-scale: 1.0;
+}

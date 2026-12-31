@@ -1,0 +1,124 @@
+import { Theme } from "../themes/default.slint";
+
+/// Единый тонкий скроллбар OPVS: автоскрытие при отсутствии переполнения,
+/// расширение на hover, перетаскивание бегунка без рывка и клик по треку.
+export component OpvsScrollView inherits Rectangle {
+    in property <length> right-reserve: 10px;
+    in-out property <length> content-y <=> flick.content-y;
+    out property <length> content-preferred-height: inner.preferred-height;
+    out property <bool> scrollable: root.max-scroll > 1px;
+
+    callback user-activity();
+
+    property <length> max-scroll: max(0px, inner.preferred-height - flick.height);
+    property <length> track-h: max(1px, root.height - 4px);
+    property <length> thumb-h: root.scrollable
+        ? max(28px, min(root.track-h, root.track-h * (flick.height / max(1px, inner.preferred-height))))
+        : root.track-h;
+    property <length> thumb-travel: max(1px, root.track-h - root.thumb-h);
+    property <float> scroll-ratio: root.scrollable
+        ? min(1.0, max(0.0, -flick.content-y / max(1px, root.max-scroll)))
+        : 0.0;
+    property <length> thumb-y: root.thumb-travel * root.scroll-ratio;
+
+    changed max-scroll => {
+        if (flick.content-y < -root.max-scroll) {
+            flick.content-y = -root.max-scroll;
+        }
+    }
+
+    background: transparent;
+    clip: true;
+
+    flick := Flickable {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        interactive: false;
+        content-width: max(1px, root.width - root.right-reserve);
+        content-height: max(1px, inner.preferred-height);
+
+        inner := VerticalLayout {
+            x: 0;
+            y: 0;
+            width: max(1px, root.width - root.right-reserve);
+            alignment: start;
+
+            @children
+        }
+    }
+
+    // Трек и бегунок скроллбара (видны только при переполнении контента)
+    if root.scrollable: Rectangle {
+        x: root.width - self.width;
+        y: 2px;
+        width: 10px;
+        height: root.track-h;
+        background: transparent;
+
+        // Полупрозрачная дорожка трека при наведении / перетаскивании
+        Rectangle {
+            x: parent.width - self.width - 1px;
+            y: 0;
+            width: (track-ta.has-hover || track-ta.dragging) ? 7px : 5px;
+            height: parent.height;
+            border-radius: self.width / 2;
+            background: (track-ta.has-hover || track-ta.dragging)
+                ? (Theme.is-light ? #00000010 : #ffffff0e)
+                : (Theme.is-light ? #00000000 : #ffffff00);
+            animate width { duration: 110ms; }
+            animate background { duration: 110ms; }
+        }
+
+        // Бегунок
+        Rectangle {
+            x: parent.width - self.width - 1px;
+            y: root.thumb-y;
+            width: (track-ta.has-hover || track-ta.dragging) ? 7px : 5px;
+            height: root.thumb-h;
+            border-radius: self.width / 2;
+            background: track-ta.dragging
+                ? Theme.accent
+                : (track-ta.has-hover
+                ? (Theme.is-light ? #00000066 : #ffffff66)
+                : (Theme.is-light ? #00000038 : #ffffff33));
+            animate width { duration: 110ms; }
+            animate background { duration: 110ms; }
+        }
+
+        track-ta := TouchArea {
+            property <bool> dragging: false;
+            property <length> grab-offset: 0px;
+
+            mouse-cursor: pointer;
+
+            changed mouse-x => { root.user-activity(); }
+            changed mouse-y => { root.user-activity(); }
+
+            pointer-event(ev) => {
+                if (ev.button == PointerEventButton.left && ev.kind == PointerEventKind.down) {
+                    if (self.mouse-y >= root.thumb-y && self.mouse-y <= root.thumb-y + root.thumb-h) {
+                        self.grab-offset = self.mouse-y - root.thumb-y;
+                    } else {
+                        self.grab-offset = root.thumb-h / 2;
+                        let target-y = min(root.thumb-travel, max(0px, self.mouse-y - self.grab-offset));
+                        flick.content-y = -root.max-scroll * (target-y / root.thumb-travel);
+                    }
+                    self.dragging = true;
+                    root.user-activity();
+                } else if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                    self.dragging = false;
+                }
+            }
+
+            moved => {
+                if (self.pressed && self.dragging && root.scrollable) {
+                    let target-y = min(root.thumb-travel, max(0px, self.mouse-y - self.grab-offset));
+                    flick.content-y = -root.max-scroll * (target-y / root.thumb-travel);
+                    root.user-activity();
+                }
+            }
+        }
+    }
+}

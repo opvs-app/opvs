@@ -1,0 +1,52 @@
+id = "yt-dlp"
+name = "yt-dlp Загрузчик"
+name_en = "yt-dlp Downloader"
+version = "1.1.0"
+author = "OPVS"
+description = "Загрузка видео и аудио с 1000+ сайтов с выбором качества. Опциональный ffmpeg.exe в plugins/yt-dlp/bin/ открывает 1080p/4K."
+description_en = "Download video & audio from 1000+ sites with quality picker. Optional ffmpeg.exe in plugins/yt-dlp/bin/ unlocks 1080p/4K."
+entry = "init.lua"
+permissions = ["media_provider", "player_control", "storage", "exec_local"]
+allowed_bins = ["yt-dlp.exe", "ffmpeg.exe"]
+
+[[settings]]
+key = "downloads_dir"
+type = "path"
+label = "Папка загрузок"
+label_en = "Downloads Folder"
+description = "Куда сохранять скачанные видео и аудио. Пусто — папка Downloads\\OPVS по умолчанию."
+description_en = "Where to save downloaded video and audio. Empty uses default Downloads\\OPVS."
+placeholder = "По умолчанию (Downloads\\OPVS)"
+placeholder_en = "Default (Downloads\\OPVS)"
+on_change = "on_downloads_dir_changed"
+
+[[settings]]
+key = "merge_mp4"
+type = "toggle"
+label = "Контейнер MP4 при склейке (FFmpeg)"
+label_en = "Merge to MP4 Container (FFmpeg)"
+description = "Если выключено, FFmpeg сохраняет родной контейнер потоков (обычно MKV/WebM без переупаковки)."
+description_en = "When off, FFmpeg keeps native stream container (usually MKV/WebM)."
+default = true
+
+[[settings]]
+key = "act_open_downloads"
+type = "action"
+label = "Открыть папку загрузок"
+label_en = "Open Downloads Folder"
+command = "open_downloads"
+
+[[settings]]
+key = "act_open_bin"
+type = "action"
+label = "Открыть папку плагина (ffmpeg.exe)"
+label_en = "Open Plugin Folder (ffmpeg.exe)"
+command = "open_bin_dir"
+
+[[settings]]
+key = "act_clear_recent"
+type = "action"
+label = "Очистить историю загрузок"
+label_en = "Clear Recent Downloads"
+command = "clear_recent"
+danger = true

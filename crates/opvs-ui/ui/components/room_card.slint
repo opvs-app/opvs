@@ -1,0 +1,699 @@
+import { Theme } from "../themes/default.slint";
+import { Tr } from "../i18n.slint";
+import { Icons, PhIcon } from "icons.slint";
+import { OpvsScrollView } from "scroll_view.slint";
+import { OpvsTextInput } from "text_input.slint";
+
+component RoomBtn inherits Rectangle {
+    in property <string> label;
+    in property <string> glyph: "";
+    in property <bool> active: false;
+    in property <bool> is-danger: false;
+    callback clicked();
+
+    min-width: 0px;
+    height: 28px;
+    border-radius: Theme.radius-sm;
+    background: ta.has-hover
+        ? (root.is-danger ? Theme.danger : (root.active ? Theme.accent-hover : Theme.glass-control-hover))
+        : (root.active ? Theme.accent : Theme.glass-control);
+    border-width: 1px;
+    border-color: (root.active || (ta.has-hover && root.is-danger)) ? transparent : Theme.glass-hairline;
+    clip: true;
+    animate background { duration: 110ms; }
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: (root.glyph != "" && root.label != "") ? 5px : 0px;
+        alignment: center;
+
+        if root.glyph != "": VerticalLayout {
+            horizontal-stretch: 0;
+            alignment: center;
+
+            PhIcon {
+                glyph: root.glyph;
+                size: 13px;
+                filled: root.active;
+                icon-color: (ta.has-hover && root.is-danger)
+                    ? #ffffff
+                    : (root.active ? Theme.accent-fg : Theme.text-primary);
+            }
+        }
+
+        if root.label != "": Text {
+            min-width: 0px;
+            text: root.label;
+            color: (ta.has-hover && root.is-danger)
+                ? #ffffff
+                : (root.active ? Theme.accent-fg : Theme.text-primary);
+            font-size: 11.5px;
+            font-weight: 700;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component RoomCard inherits Rectangle {
+    in property <length> max-card-h: 520px;
+
+    in property <bool> party-enabled: true;
+    in property <bool> in-room: false;
+    in property <string> room-id: "";
+    in property <string> fingerprint: "";
+    in property <string> wss-status: "";
+    in property <bool> wss-online: false;
+    in property <string> ping-label: "";
+    in property <bool> is-host: false;
+    in property <bool> controls-locked: false;
+    in-out property <string> nickname-input: "";
+    in-out property <string> invite-input: "";
+
+    // Состояние умной комнаты (раздельный поток Solo vs совместный просмотр Shared)
+    in property <bool> watch-in-shared: false;
+    in property <bool> watch-is-initiator: false;
+    in property <bool> watch-has-active: false;
+    in property <string> watch-kind-label: "";
+    in property <string> watch-host-name: "";
+    in property <string> watch-title: "";
+    in property <string> watch-detail: "";
+    in property <bool> watch-can-share: true;
+    in property <bool> watch-has-media: false;
+
+    in property <bool> p2p-enabled: true;
+    in property <bool> p2p-broadcasting: false;
+    in property <bool> p2p-watching: false;
+    in property <string> p2p-codec-label: "";
+    in property <int> p2p-viewers: 0;
+    in property <bool> p2p-hevc-10bit: true;
+    in property <bool> p2p-multi-audio: true;
+
+    out property <length> desired-height: 68px + card-body.preferred-height;
+
+    callback close();
+    callback open-net-settings();
+    callback create-room(string);
+    callback join-room(string, string);
+    callback paste-invite();
+    callback leave-room();
+    callback copy-invite();
+    callback toggle-lock();
+    callback share-watch();
+    callback join-watch();
+    callback leave-watch();
+    callback p2p-toggle-broadcast();
+    callback p2p-toggle-watch();
+    callback p2p-toggle-codec();
+    callback p2p-toggle-multi-audio();
+    callback user-activity();
+
+    height: min(root.max-card-h, root.desired-height);
+    background: Theme.bg-glass;
+    backdrop-blur: Theme.glass-blur;
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: root.in-room ? Theme.accent : Theme.glass-rim;
+    clip: true;
+
+    if Theme.has-skin-texture: Image {
+        width: 100%;
+        height: 100%;
+        source: Theme.skin-texture;
+        image-fit: cover;
+        opacity: Theme.skin-opacity * 0.55;
+    }
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 100%;
+        height: 40px;
+        background: @linear-gradient(180deg, Theme.glass-sheen-top 0%, transparent 100%);
+    }
+
+    TouchArea {
+        changed mouse-x => { root.user-activity(); }
+        changed mouse-y => { root.user-activity(); }
+    }
+
+    VerticalLayout {
+        padding: 11px;
+        spacing: 8px;
+
+        // Компактная шапка карточки
+        HorizontalLayout {
+            vertical-stretch: 0;
+            height: 26px;
+            spacing: 7px;
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                PhIcon {
+                    glyph: Icons.users;
+                    size: 16px;
+                    filled: root.in-room;
+                    icon-color: Theme.accent;
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                text: root.in-room ? root.room-id : Tr.room-title;
+                color: Theme.text-primary;
+                font-family: root.in-room ? Theme.font-mono : Theme.font-ui;
+                font-size: 13px;
+                font-weight: 700;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.in-room && root.ping-label != "": Text {
+                horizontal-stretch: 0;
+                text: root.ping-label;
+                color: Theme.accent;
+                font-family: Theme.font-mono;
+                font-size: 10.5px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 6px;
+                    background: cls-ta.has-hover ? Theme.glass-control-hover : transparent;
+
+                    PhIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        glyph: Icons.close;
+                        size: 14px;
+                        icon-color: Theme.text-muted;
+                    }
+
+                    cls-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 0;
+            height: 1px;
+            background: Theme.glass-hairline;
+        }
+
+        OpvsScrollView {
+            vertical-stretch: 1;
+            user-activity => { root.user-activity(); }
+
+            card-body := VerticalLayout {
+                spacing: 7px;
+                alignment: start;
+
+                if !root.party-enabled: Text {
+                    text: Tr.room-disabled;
+                    color: Theme.text-muted;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+
+                // ЛОББИ (ужатое, без пустого воздуха)
+                if root.party-enabled && !root.in-room: VerticalLayout {
+                    spacing: 7px;
+
+                    Rectangle {
+                        height: 32px;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.glass-well;
+                        border-width: 1px;
+                        border-color: nick-ti.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                        HorizontalLayout {
+                            padding-left: 9px;
+                            padding-right: 9px;
+
+                            nick-ti := OpvsTextInput {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                preferred-width: 0px;
+                                text <=> root.nickname-input;
+                                placeholder: Tr.nick-placeholder;
+                                font-size: 12px;
+                            }
+                        }
+                    }
+
+                    RoomBtn {
+                        height: 32px;
+                        glyph: Icons.plus;
+                        label: Tr.create-room-btn;
+                        active: true;
+                        clicked => {
+                            root.create-room(root.nickname-input == "" ? Tr.default-nick : root.nickname-input);
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.glass-hairline;
+                    }
+
+                    // Инвайт + Вставить + Войти
+                    HorizontalLayout {
+                        height: 32px;
+                        spacing: 5px;
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            border-radius: Theme.radius-sm;
+                            background: Theme.glass-well;
+                            border-width: 1px;
+                            border-color: inv-ti.has-focus ? Theme.accent : Theme.glass-hairline;
+
+                            HorizontalLayout {
+                                padding-left: 9px;
+                                padding-right: 3px;
+                                spacing: 4px;
+
+                                inv-ti := OpvsTextInput {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    preferred-width: 0px;
+                                    text <=> root.invite-input;
+                                    placeholder: Tr.invite-placeholder;
+                                    font-family: Theme.font-mono;
+                                    font-size: 11.5px;
+                                    accepted => {
+                                        root.join-room(
+                                            root.nickname-input == "" ? Tr.default-nick : root.nickname-input,
+                                            root.invite-input,
+                                        );
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    Rectangle {
+                                        width: 24px;
+                                        height: 24px;
+                                        border-radius: 5px;
+                                        background: paste-ta.has-hover ? Theme.glass-control-hover : Theme.glass-control;
+
+                                        PhIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            glyph: Icons.clipboard;
+                                            size: 12.5px;
+                                            icon-color: paste-ta.has-hover ? Theme.accent : Theme.text-muted;
+                                        }
+
+                                        paste-ta := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.paste-invite(); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        RoomBtn {
+                            horizontal-stretch: 0;
+                            width: 72px;
+                            height: 32px;
+                            label: Tr.join-room-btn;
+                            active: true;
+                            clicked => {
+                                root.join-room(
+                                    root.nickname-input == "" ? Tr.default-nick : root.nickname-input,
+                                    root.invite-input,
+                                );
+                            }
+                        }
+                    }
+                }
+
+                // АКТИВНАЯ КОМНАТА (компактный техпульт)
+                if root.party-enabled && root.in-room: VerticalLayout {
+                    spacing: 7px;
+
+                    // Бейджи KEY + WSS + режим потока (СОЛО / ВМЕСТЕ)
+                    HorizontalLayout {
+                        spacing: 5px;
+                        alignment: start;
+
+                        if root.fingerprint != "": Rectangle {
+                            horizontal-stretch: 0;
+                            height: 20px;
+                            border-radius: 6px;
+                            background: Theme.glass-well;
+                            border-width: 1px;
+                            border-color: Theme.glass-hairline;
+
+                            HorizontalLayout {
+                                padding-left: 6px;
+                                padding-right: 6px;
+
+                                Text {
+                                    text: "KEY " + root.fingerprint;
+                                    color: Theme.accent;
+                                    font-family: Theme.font-mono;
+                                    font-size: 10px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 0;
+                            height: 20px;
+                            border-radius: 6px;
+                            background: Theme.glass-well;
+                            border-width: 1px;
+                            border-color: root.wss-online ? Theme.accent : Theme.glass-hairline;
+
+                            HorizontalLayout {
+                                padding-left: 6px;
+                                padding-right: 6px;
+
+                                Text {
+                                    text: root.wss-status;
+                                    color: root.wss-online ? Theme.text-primary : Theme.text-muted;
+                                    font-family: Theme.font-mono;
+                                    font-size: 10px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 0;
+                            height: 20px;
+                            border-radius: 6px;
+                            background: root.watch-in-shared ? Theme.accent : Theme.glass-well;
+                            border-width: root.watch-in-shared ? 0px : 1px;
+                            border-color: Theme.glass-hairline;
+
+                            HorizontalLayout {
+                                padding-left: 6px;
+                                padding-right: 6px;
+
+                                Text {
+                                    text: root.watch-in-shared ? Tr.party-watching-badge : Tr.party-solo-badge;
+                                    color: root.watch-in-shared ? Theme.accent-fg : Theme.text-muted;
+                                    font-family: Theme.font-mono;
+                                    font-size: 10px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    // Основные действия: Инвайт / Замок (хост) / Выйти
+                    HorizontalLayout {
+                        spacing: 5px;
+
+                        RoomBtn {
+                            horizontal-stretch: 1;
+                            glyph: Icons.copy;
+                            label: Tr.copy-invite-btn;
+                            active: true;
+                            clicked => { root.copy-invite(); }
+                        }
+
+                        if root.is-host: RoomBtn {
+                            horizontal-stretch: 1;
+                            glyph: root.controls-locked ? Icons.lock : Icons.unlock;
+                            label: root.controls-locked ? Tr.lock-on : Tr.lock-off;
+                            active: root.controls-locked;
+                            clicked => { root.toggle-lock(); }
+                        }
+
+                        RoomBtn {
+                            horizontal-stretch: 0;
+                            glyph: Icons.sign-out;
+                            label: Tr.leave-room-btn;
+                            is-danger: true;
+                            clicked => { root.leave-room(); }
+                        }
+                    }
+
+                    // Блок умного совместного просмотра
+                    Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: root.watch-in-shared ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: root.watch-in-shared ? Theme.accent : Theme.glass-hairline;
+
+                        VerticalLayout {
+                            padding: 9px;
+                            spacing: 6px;
+
+                            HorizontalLayout {
+                                spacing: 5px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    PhIcon {
+                                        glyph: Icons.broadcast;
+                                        size: 14px;
+                                        filled: root.watch-in-shared || root.watch-has-active;
+                                        icon-color: (root.watch-in-shared || root.watch-has-active) ? Theme.accent : Theme.text-muted;
+                                    }
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    text: Tr.party-active-watch-title;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+
+                                if root.watch-has-active && root.watch-kind-label != "": Text {
+                                    horizontal-stretch: 0;
+                                    text: root.watch-kind-label;
+                                    color: Theme.accent;
+                                    font-family: Theme.font-mono;
+                                    font-size: 10.5px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            if !root.watch-has-active: Text {
+                                text: Tr.party-solo-hint;
+                                color: Theme.text-muted;
+                                font-size: 11px;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+
+                            if root.watch-has-active: VerticalLayout {
+                                spacing: 2px;
+
+                                Text {
+                                    text: root.watch-host-name != ""
+                                        ? (root.watch-host-name + " • " + root.watch-title)
+                                        : root.watch-title;
+                                    color: Theme.text-primary;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+
+                                if root.watch-detail != "": Text {
+                                    text: root.watch-detail;
+                                    color: Theme.text-muted;
+                                    font-family: Theme.font-mono;
+                                    font-size: 10.5px;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if !root.watch-has-active && root.watch-can-share: RoomBtn {
+                                height: 28px;
+                                glyph: Icons.broadcast;
+                                label: Tr.party-share-btn;
+                                active: root.watch-has-media;
+                                clicked => { root.share-watch(); }
+                            }
+
+                            if root.watch-has-active && root.watch-is-initiator: RoomBtn {
+                                height: 28px;
+                                glyph: Icons.close;
+                                label: Tr.party-stop-share-btn;
+                                is-danger: true;
+                                clicked => { root.leave-watch(); }
+                            }
+
+                            if root.watch-has-active && !root.watch-is-initiator && root.watch-in-shared: RoomBtn {
+                                height: 28px;
+                                glyph: Icons.sign-out;
+                                label: Tr.party-leave-watch-btn;
+                                is-danger: true;
+                                clicked => { root.leave-watch(); }
+                            }
+
+                            if root.watch-has-active && !root.watch-in-shared: HorizontalLayout {
+                                spacing: 5px;
+
+                                RoomBtn {
+                                    horizontal-stretch: 1;
+                                    height: 28px;
+                                    glyph: Icons.play;
+                                    label: Tr.party-join-watch-btn;
+                                    active: true;
+                                    clicked => { root.join-watch(); }
+                                }
+
+                                if root.watch-can-share && root.watch-has-media: RoomBtn {
+                                    horizontal-stretch: 0;
+                                    height: 28px;
+                                    glyph: Icons.broadcast;
+                                    label: Tr.party-share-short;
+                                    clicked => { root.share-watch(); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Компактный блок P2P-раздачи файла
+                    if root.p2p-enabled: Rectangle {
+                        border-radius: Theme.radius-md;
+                        background: (root.p2p-broadcasting || root.p2p-watching) ? Theme.glass-card-open : Theme.glass-card;
+                        border-width: 1px;
+                        border-color: (root.p2p-broadcasting || root.p2p-watching) ? Theme.accent : Theme.glass-hairline;
+
+                        VerticalLayout {
+                            padding: 9px;
+                            spacing: 6px;
+
+                            HorizontalLayout {
+                                spacing: 5px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+
+                                    PhIcon {
+                                        glyph: Icons.broadcast;
+                                        size: 14px;
+                                        filled: root.p2p-broadcasting || root.p2p-watching;
+                                        icon-color: (root.p2p-broadcasting || root.p2p-watching) ? Theme.accent : Theme.text-muted;
+                                    }
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    min-width: 0px;
+                                    text: Tr.p2p-title;
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+
+                                if root.p2p-broadcasting: Text {
+                                    horizontal-stretch: 0;
+                                    text: root.p2p-codec-label + " (" + root.p2p-viewers + ")";
+                                    color: Theme.accent;
+                                    font-family: Theme.font-mono;
+                                    font-size: 10.5px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            if root.is-host: HorizontalLayout {
+                                spacing: 5px;
+
+                                RoomBtn {
+                                    horizontal-stretch: 1;
+                                    height: 26px;
+                                    label: root.p2p-hevc-10bit ? "HEVC 10b" : "H.264";
+                                    active: root.p2p-hevc-10bit;
+                                    clicked => { root.p2p-toggle-codec(); }
+                                }
+
+                                RoomBtn {
+                                    horizontal-stretch: 1;
+                                    height: 26px;
+                                    label: root.p2p-multi-audio ? Tr.p2p-multi-on : Tr.p2p-multi-off;
+                                    active: root.p2p-multi-audio;
+                                    clicked => { root.p2p-toggle-multi-audio(); }
+                                }
+                            }
+
+                            if root.is-host: RoomBtn {
+                                height: 28px;
+                                label: root.p2p-broadcasting ? Tr.p2p-stop : Tr.p2p-start;
+                                active: !root.p2p-broadcasting;
+                                is-danger: root.p2p-broadcasting;
+                                clicked => { root.p2p-toggle-broadcast(); }
+                            }
+
+                            if !root.is-host: RoomBtn {
+                                height: 28px;
+                                label: root.p2p-watching ? Tr.p2p-unwatch : Tr.p2p-watch;
+                                active: !root.p2p-watching;
+                                is-danger: root.p2p-watching;
+                                clicked => { root.p2p-toggle-watch(); }
+                            }
+                        }
+                    }
+                }
+
+                // Ссылка на TURN и Войс DSP в Настройках
+                Rectangle {
+                    height: 24px;
+                    border-radius: 6px;
+                    background: lnk-ta.has-hover ? Theme.glass-control : transparent;
+
+                    Text {
+                        text: Tr.room-settings-link;
+                        color: lnk-ta.has-hover ? Theme.accent : Theme.text-muted;
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    lnk-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-net-settings(); }
+                    }
+                }
+            }
+        }
+    }
+}
